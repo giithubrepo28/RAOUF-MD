@@ -9,8 +9,9 @@ test('parseCommand reads command and arguments', () => {
   assert.deepEqual(parseCommand('.ping hello world'), { name: 'ping', args: ['hello', 'world'] });
 });
 
-test('parseCommand ignores ordinary messages', () => {
+test('parseCommand ignores ordinary messages and empty commands', () => {
   assert.equal(parseCommand('hello there'), null);
+  assert.equal(parseCommand('.   '), null);
 });
 
 test('handler executes ping command', async () => {
@@ -29,4 +30,30 @@ test('handler respects a custom prefix', async () => {
   const handle = createCommandHandler(commands, { prefix: '!' });
   assert.equal(await handle('.ping'), null);
   assert.equal((await handle('!ping')).ok, true);
+});
+
+test('menu command supports help alias', async () => {
+  const handle = createCommandHandler(commands);
+  const result = await handle('.help');
+  assert.equal(result.ok, true);
+  assert.match(result.text, /\.owner/);
+});
+
+test('runtime command supports uptime alias', async () => {
+  const result = await createCommandHandler(commands)('.uptime');
+  assert.equal(result.ok, true);
+  assert.match(result.text, /Core runtime/);
+});
+
+test('owner command does not invent contact details', async () => {
+  const result = await createCommandHandler(commands)('.owner');
+  assert.equal(result.ok, true);
+  assert.match(result.text, /not been configured/i);
+});
+
+test('command errors are handled without leaking error details', async () => {
+  const handle = createCommandHandler({ broken: { execute: async () => { throw new Error('private detail'); } } });
+  const result = await handle('.broken');
+  assert.equal(result.ok, false);
+  assert.doesNotMatch(result.text, /private detail/);
 });
