@@ -17,12 +17,17 @@ RAOUF-MD is being developed offline-first. The command system can be tested with
     npm test
     npm run check
 
+## Plugin system
+
+Each built-in command is kept in its own file under `src/plugins/`. The explicit plugin registry in `src/plugins/index.js` loads those modules through `src/core/plugin-loader.js`. The loader validates command names, aliases, descriptions, and execute functions, and rejects duplicate names or aliases. Plugins can be disabled with `enabled: false`. No remote code or arbitrary directory scanning is used.
+
 ## Current status
 
 - [x] Project foundation
 - [x] Offline command handler
-- [x] Basic commands: menu, ping, info, runtime
-- [x] Automated core tests
+- [x] Modular plugin loader and built-in plugin registry
+- [x] Basic commands: menu, ping, info, owner, runtime
+- [x] Automated core and plugin-loader tests
 - [ ] AI integration
 - [ ] Media tools
 - [ ] Sticker tools
