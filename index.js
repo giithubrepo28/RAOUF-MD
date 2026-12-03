@@ -4,9 +4,11 @@ const config = require('./src/config');
 const commands = require('./src/commands');
 const { createCommandHandler } = require('./src/core/command-handler');
 const { createCooldownStore } = require('./src/core/cooldown');
+const { createGroupAdminActions } = require('./src/services/group-admin-actions');
+const groupAdminActions = createGroupAdminActions();
 const cooldownStore = createCooldownStore({ durationMs: 1500 });
 
-const handleCommand = createCommandHandler(commands, { prefix: config.prefix, cooldownStore });
+const handleCommand = createCommandHandler(commands, { prefix: config.prefix, cooldownStore, isMuted: async context => Boolean(context.isGroup && context.groupId && context.senderId && await groupAdminActions.isMuted(context.groupId, context.senderId)) });
 
 async function main() {
   console.log('\n🤖 ' + config.name + ' v' + config.version);
