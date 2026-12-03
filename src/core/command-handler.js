@@ -1,12 +1,14 @@
 'use strict';
 
 function parseCommand(input, prefix = '.') {
-  if (typeof input !== 'string' || typeof prefix !== 'string' || !prefix) return null;
+  if (typeof input !== 'string' || typeof prefix !== 'string' || !prefix.trim()) return null;
+  if (input.length > 4096) return null;
   const text = input.trim();
   if (!text.startsWith(prefix)) return null;
   const withoutPrefix = text.slice(prefix.length).trim();
   if (!withoutPrefix) return null;
   const [name, ...args] = withoutPrefix.split(/\s+/);
+  if (!/^[a-z0-9][a-z0-9_-]*$/i.test(name)) return null;
   return { name: name.toLowerCase(), args };
 }
 
@@ -17,6 +19,7 @@ function findCommand(commands, requestedName) {
 
 function createCommandHandler(commands, options = {}) {
   const prefix = options.prefix || '.';
+  if (!commands || typeof commands !== 'object') throw new TypeError('A command registry is required.');
   return async function handle(input, context = {}) {
     const parsed = parseCommand(input, prefix);
     if (!parsed) return null;
@@ -28,7 +31,9 @@ function createCommandHandler(commands, options = {}) {
       const output = await command.execute({ ...context, commands, args: parsed.args, commandName: parsed.name });
       return { ok: true, text: String(output ?? '') };
     } catch (error) {
-      if (typeof options.onError === 'function') options.onError(error, parsed);
+      if (typeof options.onError === 'function') {
+        try { options.onError(error, parsed); } catch { /* Logging must not break command handling. */ }
+      }
       return { ok: false, text: 'Command failed. Please try again.' };
     }
   };
