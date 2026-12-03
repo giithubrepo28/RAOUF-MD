@@ -3,8 +3,10 @@
 const config = require('./src/config');
 const commands = require('./src/commands');
 const { createCommandHandler } = require('./src/core/command-handler');
+const { createCooldownStore } = require('./src/core/cooldown');
+const cooldownStore = createCooldownStore({ durationMs: 1500 });
 
-const handleCommand = createCommandHandler(commands, { prefix: config.prefix });
+const handleCommand = createCommandHandler(commands, { prefix: config.prefix, cooldownStore });
 
 async function main() {
   console.log('\n🤖 ' + config.name + ' v' + config.version);
