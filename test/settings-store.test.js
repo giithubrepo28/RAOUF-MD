@@ -36,6 +36,8 @@ test('rejects invalid IDs and keys', async () => {
   await withTempDir(async filePath => {
     const settings = createSettingsStore({ filePath });
     await assert.rejects(settings.setUser('', 'language', 'ur'), TypeError);
+    await assert.rejects(settings.setUser('__proto__', 'language', 'ur'), TypeError);
+    await assert.rejects(settings.setGroup('group-2', 'constructor', true), TypeError);
     await assert.rejects(settings.setGroup('group-1', 'bad-key!', true), TypeError);
   });
 });
