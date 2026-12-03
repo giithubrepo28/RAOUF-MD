@@ -1,40 +1,39 @@
 # RAOUF-MD
 
-A modular WhatsApp bot project built with Node.js.
+A modular WhatsApp bot project built with Node.js, designed offline-first so its core can be developed and tested before connecting a WhatsApp account.
 
-## Development approach
-
-RAOUF-MD is being developed offline-first. The command system can be tested without connecting a WhatsApp account. The WhatsApp adapter and pairing step will be added only in the final integration phase.
-
-## Requirements
+## Requirements and commands
 
 - Node.js 20 or newer
-- npm
+- `npm start` — start the offline development core
+- `npm test` — run automated tests
+- `npm run check` — syntax-check project modules
 
-## Run
+## Architecture
 
-    npm start
-    npm test
-    npm run check
+- `src/core/command-handler.js` parses and dispatches commands, enforces basic input limits, and handles failures safely.
+- `src/core/plugin-loader.js` validates plugin definitions and prevents duplicate command names and aliases.
+- `src/plugins/` contains one built-in command per file. The registry is explicit; the bot does not download or execute remote plugins.
+- `src/services/ai-client.js` provides optional OpenAI-compatible chat-completions integration using Node's built-in fetch.
 
-## Plugin system
+## AI setup (optional)
 
-Each built-in command is kept in its own file under `src/plugins/`. The explicit plugin registry in `src/plugins/index.js` loads those modules through `src/core/plugin-loader.js`. The loader validates command names, aliases, descriptions, and execute functions, and rejects duplicate names or aliases. Plugins can be disabled with `enabled: false`. No remote code or arbitrary directory scanning is used.
+Copy `.env.example` to a private `.env` file in your local environment and fill in `AI_API_URL`, `AI_API_KEY`, and `AI_MODEL` using credentials from a provider you are authorized to use. The example values are placeholders, not a working service. The AI client requires HTTPS except for localhost development, limits prompts to 4,000 characters, and times out requests after 30 seconds. Never commit `.env` or real API keys. AI usage may incur provider charges; free access is not guaranteed.
+
+Use `.ai your question` or `.ask your question` after configuring a compatible provider. Without configuration, other offline commands continue to work.
 
 ## Current status
 
-- [x] Project foundation
-- [x] Offline command handler
-- [x] Modular plugin loader and built-in plugin registry
-- [x] Basic commands: menu, ping, info, owner, runtime
-- [x] Automated core and plugin-loader tests
-- [ ] AI integration
-- [ ] Media tools
+- [x] Project foundation and offline command handler
+- [x] Modular plugin loader and built-in command plugins
+- [x] Optional configurable AI client and command
+- [x] Automated command, plugin-loader, and AI-client tests
+- [ ] Media tools and download provider adapters
 - [ ] Sticker tools
-- [ ] Group moderation
-- [ ] Database and settings
+- [ ] Group moderation and anti-spam controls
+- [ ] Persistent database and settings
 - [ ] WhatsApp adapter and pairing (final phase)
 
-## Security
+## Security and reliability
 
-Never commit WhatsApp session files, API keys, passwords, or private tokens. Store secrets in environment variables and keep local .env files out of Git.
+Never commit WhatsApp session files, API keys, passwords, or private tokens. Store secrets in environment variables. Use only authorized APIs and respect provider terms, rate limits, privacy, and copyright. The WhatsApp connection remains intentionally disabled until the final integration phase.
