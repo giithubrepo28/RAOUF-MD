@@ -1,13 +1,13 @@
 {
   "name": "raouf-md",
-  "version": "1.1.0",
-  "description": "A modular WhatsApp bot project with an offline-first core and optional AI integration.",
+  "version": "1.2.0",
+  "description": "A modular WhatsApp bot project with offline-first core, optional AI, permissions, and cooldown controls.",
   "main": "index.js",
   "type": "commonjs",
   "scripts": {
     "start": "node index.js",
     "test": "node --test",
-    "check": "node --check index.js && node --check src/config.js && node --check src/core/command-handler.js && node --check src/core/plugin-loader.js && node --check src/commands/index.js && node --check src/plugins/index.js && node --check src/plugins/menu.js && node --check src/plugins/ping.js && node --check src/plugins/info.js && node --check src/plugins/owner.js && node --check src/plugins/runtime.js && node --check src/plugins/ai.js && node --check src/services/ai-client.js && node --check test/command-handler.test.js && node --check test/plugin-loader.test.js && node --check test/ai-client.test.js"
+    "check": "node --check index.js && node --check src/config.js && node --check src/core/command-handler.js && node --check src/core/plugin-loader.js && node --check src/core/cooldown.js && node --check src/core/permissions.js && node --check src/commands/index.js && node --check src/plugins/index.js && node --check src/plugins/menu.js && node --check src/plugins/ping.js && node --check src/plugins/info.js && node --check src/plugins/owner.js && node --check src/plugins/runtime.js && node --check src/plugins/ai.js && node --check src/services/ai-client.js && node --check test/command-handler.test.js && node --check test/plugin-loader.test.js && node --check test/ai-client.test.js && node --check test/cooldown.test.js && node --check test/permissions.test.js"
   },
   "engines": {
     "node": ">=20"
