@@ -20,6 +20,7 @@ function validateEndpoint(endpoint) {
 
 async function askAi(prompt, options = {}) {
   if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('Please provide a message for the AI.');
+  if (prompt.length > 4000) throw new Error('AI prompt is too long. Please keep it under 4000 characters.');
   const settings = getAiSettings(options.env);
   if (!settings.endpoint || !settings.apiKey || !settings.model) {
     throw new Error('AI is not configured. Set AI_API_URL, AI_API_KEY, and AI_MODEL in your private environment.');
@@ -28,7 +29,7 @@ async function askAi(prompt, options = {}) {
   const fetchImpl = options.fetch || globalThis.fetch;
   if (typeof fetchImpl !== 'function') throw new Error('This Node.js version does not provide fetch.');
   const controller = new AbortController();
-  const timeoutMs = Number.isInteger(options.timeoutMs) ? options.timeoutMs : 30000;
+  const timeoutMs = Number.isInteger(options.timeoutMs) && options.timeoutMs > 0 ? options.timeoutMs : 30000;
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetchImpl(endpoint + '/chat/completions', {
