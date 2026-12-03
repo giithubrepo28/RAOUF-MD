@@ -1,0 +1,16 @@
+{
+  "name": "raouf-md",
+  "version": "1.0.0",
+  "description": "A modular WhatsApp bot project with an offline-first core.",
+  "main": "index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test",
+    "check": "node --check index.js && node --check src/core/command-handler.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}
