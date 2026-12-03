@@ -12,7 +12,9 @@ A modular WhatsApp bot project built with Node.js, designed offline-first so its
 ## Architecture
 
 - `src/core/command-handler.js` parses and dispatches commands, enforces basic input limits, and handles failures safely.
-- `src/core/plugin-loader.js` validates plugin definitions and prevents duplicate command names and aliases.
+- `src/core/plugin-loader.js` validates plugin definitions, permission levels, cooldown values, and prevents duplicate command names and aliases.
+- `src/core/permissions.js` provides reusable user/admin/owner role checks. Elevated roles must come from trusted adapter-side identity checks; message text must never be used to assign a role.
+- `src/core/cooldown.js` provides bounded per-sender cooldown storage to reduce command spam. The WhatsApp adapter must pass a stable sender ID for per-user enforcement.
 - `src/plugins/` contains one built-in command per file. The registry is explicit; the bot does not download or execute remote plugins.
 - `src/services/ai-client.js` provides optional OpenAI-compatible chat-completions integration using Node's built-in fetch.
 
@@ -27,10 +29,12 @@ Use `.ai your question` or `.ask your question` after configuring a compatible p
 - [x] Project foundation and offline command handler
 - [x] Modular plugin loader and built-in command plugins
 - [x] Optional configurable AI client and command
+- [x] Role-based command permission foundation
+- [x] Bounded per-sender command cooldown foundation
 - [x] Automated command, plugin-loader, and AI-client tests
 - [ ] Media tools and download provider adapters
 - [ ] Sticker tools
-- [ ] Group moderation and anti-spam controls
+- [ ] Group moderation and anti-spam controls (cooldowns are only the first foundation)
 - [ ] Persistent database and settings
 - [ ] WhatsApp adapter and pairing (final phase)
 
