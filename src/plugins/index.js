@@ -8,5 +8,6 @@ module.exports = [
   require('./owner'),
   require('./runtime'),
   require('./ai'),
-  require('./group-settings')
+  require('./group-settings'),
+  ...require('./warnings')
 ];
