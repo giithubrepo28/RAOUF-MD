@@ -1,5 +1,7 @@
 'use strict';
 
+const { hasPermission } = require('./permissions');
+
 function parseCommand(input, prefix = '.') {
   if (typeof input !== 'string' || typeof prefix !== 'string' || !prefix.trim()) return null;
   if (input.length > 4096) return null;
@@ -24,9 +26,16 @@ function createCommandHandler(commands, options = {}) {
     const parsed = parseCommand(input, prefix);
     if (!parsed) return null;
     const command = findCommand(commands, parsed.name);
-    if (!command || typeof command.execute !== 'function') {
-      return { ok: false, text: 'Unknown command. Send ' + prefix + 'menu to see available commands.' };
+    if (!command || typeof command.execute !== 'function') return { ok: false, text: 'Unknown command. Send ' + prefix + 'menu to see available commands.' };
+
+    const requiredRole = command.permission || 'user';
+    if (!hasPermission(context, requiredRole)) return { ok: false, text: 'You do not have permission to use this command.' };
+
+    if (options.cooldownStore && context.senderId && command.cooldownMs > 0) {
+      const cooldown = options.cooldownStore.check(String(context.senderId) + ':' + parsed.name, command.cooldownMs);
+      if (!cooldown.allowed) return { ok: false, text: 'Please wait ' + Math.ceil(cooldown.remainingMs / 1000) + 's before using this command again.' };
     }
+
     try {
       const output = await command.execute({ ...context, commands, args: parsed.args, commandName: parsed.name });
       return { ok: true, text: String(output ?? '') };
