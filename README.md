@@ -22,6 +22,8 @@ A modular WhatsApp bot project built with Node.js. The project is developed offl
 - `src/plugins/group-admin.js` provides admin-only `.kick`, `.ban`, `.unban`, `.mute`, and `.unmute` commands. Targets are accepted only from trusted `mentionedUserId` metadata.
 - `src/plugins/` contains built-in commands; no remote or arbitrary plugin code is executed.
 - `src/services/ai-client.js` provides optional OpenAI-compatible chat-completions integration.
+- `src/services/media-provider-registry.js` validates public HTTPS URLs and routes only exact configured hosts to explicitly registered provider adapters.
+- `src/plugins/download.js` adds `.download` / `.dl`; it reports unsupported providers clearly instead of pretending to download media.
 - `src/storage/` provides JSON persistence and user/group settings.
 
 ## Group admin command behavior and limitations
@@ -49,7 +51,8 @@ Configure `AI_API_URL`, `AI_API_KEY`, and `AI_MODEL` in a private environment. T
 - [x] Anti-link and anti-spam decision foundations
 - [x] Persistent warning system and automatic moderation warnings
 - [x] Admin kick/ban/unban/mute/unmute command framework with explicit adapter boundaries
-- [ ] Media download provider adapters
+- [x] Safe media provider registry, HTTPS URL validation, exact-host routing, and `.download` command foundation
+- [ ] Live authorized media download provider adapters
 - [ ] Sticker creation and conversion
 - [ ] Additional utility and information commands
 - [ ] WhatsApp adapter, live moderation actions, and pairing (final phase)
