@@ -83,6 +83,7 @@ function createJsonStore(options = {}) {
   }
 
   async function get() {
+    await writeQueue;
     if (!loaded) await load();
     return clone(current);
   }
