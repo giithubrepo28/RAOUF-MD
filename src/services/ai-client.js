@@ -1,0 +1,53 @@
+'use strict';
+
+function getAiSettings(env = process.env) {
+  return {
+    endpoint: env.AI_API_URL || '',
+    apiKey: env.AI_API_KEY || '',
+    model: env.AI_MODEL || ''
+  };
+}
+
+function validateEndpoint(endpoint) {
+  let url;
+  try { url = new URL(endpoint); } catch { throw new Error('AI_API_URL must be a valid URL.'); }
+  const localHost = ['localhost', '127.0.0.1', '::1'].includes(url.hostname);
+  if (url.protocol !== 'https:' && !(localHost && url.protocol === 'http:')) {
+    throw new Error('AI_API_URL must use HTTPS (HTTP is allowed only for localhost).');
+  }
+  return url.toString().replace(/\/$/, '');
+}
+
+async function askAi(prompt, options = {}) {
+  if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('Please provide a message for the AI.');
+  const settings = getAiSettings(options.env);
+  if (!settings.endpoint || !settings.apiKey || !settings.model) {
+    throw new Error('AI is not configured. Set AI_API_URL, AI_API_KEY, and AI_MODEL in your private environment.');
+  }
+  const endpoint = validateEndpoint(settings.endpoint);
+  const fetchImpl = options.fetch || globalThis.fetch;
+  if (typeof fetchImpl !== 'function') throw new Error('This Node.js version does not provide fetch.');
+  const controller = new AbortController();
+  const timeoutMs = Number.isInteger(options.timeoutMs) ? options.timeoutMs : 30000;
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetchImpl(endpoint + '/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + settings.apiKey },
+      body: JSON.stringify({ model: settings.model, messages: [{ role: 'user', content: prompt.trim() }], temperature: 0.7 }),
+      signal: controller.signal
+    });
+    if (!response.ok) throw new Error('AI provider returned HTTP ' + response.status + '.');
+    const data = await response.json();
+    const answer = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+    if (typeof answer !== 'string' || !answer.trim()) throw new Error('AI provider returned an empty response.');
+    return answer.trim();
+  } catch (error) {
+    if (error.name === 'AbortError') throw new Error('AI request timed out. Please try again.');
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+module.exports = { askAi, getAiSettings, validateEndpoint };
