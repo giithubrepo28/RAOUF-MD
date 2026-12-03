@@ -28,6 +28,14 @@ function createCommandHandler(commands, options = {}) {
     const command = findCommand(commands, parsed.name);
     if (!command || typeof command.execute !== 'function') return { ok: false, text: 'Unknown command. Send ' + prefix + 'menu to see available commands.' };
 
+    if (typeof options.isMuted === 'function' && !hasPermission(context, 'admin')) {
+      try {
+        if (await options.isMuted(context)) return { ok: false, text: 'You are muted from using bot commands in this group.' };
+      } catch {
+        return { ok: false, text: 'Moderation status could not be verified. Please try again.' };
+      }
+    }
+
     const requiredRole = command.permission || 'user';
     if (!hasPermission(context, requiredRole)) return { ok: false, text: 'You do not have permission to use this command.' };
 
