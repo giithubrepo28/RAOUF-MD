@@ -15,6 +15,8 @@ A modular WhatsApp bot project built with Node.js, designed offline-first so its
 - `src/core/plugin-loader.js` validates plugin definitions, permission levels, cooldown values, and prevents duplicate command names and aliases.
 - `src/core/permissions.js` provides reusable user/admin/owner role checks. Elevated roles must come from trusted adapter-side identity checks; message text must never be used to assign a role.
 - `src/core/cooldown.js` provides bounded per-sender cooldown storage to reduce command spam. The WhatsApp adapter must pass a stable sender ID for per-user enforcement.
+- `src/core/moderation.js` provides a testable anti-link decision and bounded per-sender spam guard; message deletion and moderation actions require the future WhatsApp adapter.
+- `src/plugins/group-settings.js` exposes admin-only group settings for anti-link and anti-spam, backed by the JSON settings store.
 - `src/plugins/` contains one built-in command per file. The registry is explicit; the bot does not download or execute remote plugins.
 - `src/services/ai-client.js` provides optional OpenAI-compatible chat-completions integration using Node's built-in fetch.
 - `src/storage/json-store.js` provides dependency-free JSON persistence with atomic file replacement, serialized updates, validation, and defensive copies.
@@ -36,9 +38,14 @@ Use `.ai your question` or `.ask your question` after configuring a compatible p
 - [x] Automated command, plugin-loader, and AI-client tests
 - [ ] Media tools and download provider adapters
 - [ ] Sticker tools
-- [ ] Group moderation and anti-spam controls (cooldowns are only the first foundation)
+- [x] Anti-link detection and bounded in-memory anti-spam guard foundations
+- [x] Admin-only group settings command for anti-link and anti-spam toggles
 - [x] Atomic JSON persistence and user/group settings foundation
 - [ ] WhatsApp adapter and pairing (final phase)
+
+## Group moderation settings
+
+Use `.groupsettings` to view the current group's moderation toggles, or `.groupsettings antilink on|off` and `.groupsettings antispam on|off` to change them. The command requires an adapter-supplied admin role and group ID. Until the WhatsApp adapter is implemented, these are offline command foundations only; no messages are automatically deleted or users removed.
 
 ## Persistent settings
 
