@@ -17,6 +17,8 @@ A modular WhatsApp bot project built with Node.js, designed offline-first so its
 - `src/core/cooldown.js` provides bounded per-sender cooldown storage to reduce command spam. The WhatsApp adapter must pass a stable sender ID for per-user enforcement.
 - `src/plugins/` contains one built-in command per file. The registry is explicit; the bot does not download or execute remote plugins.
 - `src/services/ai-client.js` provides optional OpenAI-compatible chat-completions integration using Node's built-in fetch.
+- `src/storage/json-store.js` provides dependency-free JSON persistence with atomic file replacement, serialized updates, validation, and defensive copies.
+- `src/storage/settings-store.js` stores separate user and group preferences with a schema version.
 
 ## AI setup (optional)
 
@@ -35,8 +37,12 @@ Use `.ai your question` or `.ask your question` after configuring a compatible p
 - [ ] Media tools and download provider adapters
 - [ ] Sticker tools
 - [ ] Group moderation and anti-spam controls (cooldowns are only the first foundation)
-- [ ] Persistent database and settings
+- [x] Atomic JSON persistence and user/group settings foundation
 - [ ] WhatsApp adapter and pairing (final phase)
+
+## Persistent settings
+
+The storage layer uses only Node.js built-ins. Create a settings store with a private data-file path and call `setUser`, `getUser`, `setGroup`, or `getGroup`. The first read uses defaults when the file is absent; malformed or invalid stored data is surfaced as an error rather than silently overwritten. Keep the data directory out of Git and never store WhatsApp session credentials or API keys in settings.
 
 ## Security and reliability
 
