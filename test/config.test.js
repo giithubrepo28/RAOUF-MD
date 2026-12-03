@@ -16,7 +16,7 @@ test('config rejects whitespace command prefixes', () => {
   const { spawnSync } = require('node:child_process');
   const result = spawnSync(process.execPath, ['-e', "require('./src/config')"], {
     cwd: process.cwd(),
-    env: { ...process.env, BOT_PREFIX: 'bad prefix' },
+    env: { ...process.env, BOT_PREFIX: 'x y' },
     encoding: 'utf8'
   });
   assert.notEqual(result.status, 0);
