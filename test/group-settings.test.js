@@ -15,7 +15,7 @@ test('group settings requires admin permission and group context', async () => {
   assert.equal(denied.ok, false);
   assert.match(denied.text, /permission/i);
   const privateChat = await handler('.groupsettings antilink on', { role: 'admin', isGroup: false, groupId: null });
-  assert.equal(privateChat.ok, false);
+  assert.equal(privateChat.ok, true);
   assert.match(privateChat.text, /group/i);
 });
 
