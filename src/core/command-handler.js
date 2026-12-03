@@ -11,36 +11,21 @@ function parseCommand(input, prefix = '.') {
 }
 
 function findCommand(commands, requestedName) {
-  if (Object.prototype.hasOwnProperty.call(commands, requestedName)) {
-    return commands[requestedName];
-  }
-
-  return Object.values(commands).find((command) =>
-    Array.isArray(command.aliases) && command.aliases.includes(requestedName)
-  );
+  if (Object.prototype.hasOwnProperty.call(commands, requestedName)) return commands[requestedName];
+  return Object.values(commands).find(command => Array.isArray(command.aliases) && command.aliases.includes(requestedName));
 }
 
 function createCommandHandler(commands, options = {}) {
   const prefix = options.prefix || '.';
-
   return async function handle(input, context = {}) {
     const parsed = parseCommand(input, prefix);
     if (!parsed) return null;
-
     const command = findCommand(commands, parsed.name);
     if (!command || typeof command.execute !== 'function') {
-      return {
-        ok: false,
-        text: `Unknown command. Send ${prefix}menu to see available commands.`
-      };
+      return { ok: false, text: 'Unknown command. Send ' + prefix + 'menu to see available commands.' };
     }
-
     try {
-      const output = await command.execute({
-        ...context,
-        args: parsed.args,
-        commandName: parsed.name
-      });
+      const output = await command.execute({ ...context, commands, args: parsed.args, commandName: parsed.name });
       return { ok: true, text: String(output ?? '') };
     } catch (error) {
       if (typeof options.onError === 'function') options.onError(error, parsed);
