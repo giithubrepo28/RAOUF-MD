@@ -1,4 +1,4 @@
 'use strict';
 
 // Built-in plugins are explicitly listed: no remote or arbitrary code loading.
-module.exports = [require('./menu'), require('./ping'), require('./info'), require('./owner'), require('./runtime')];
+module.exports = [require('./menu'), require('./ping'), require('./info'), require('./owner'), require('./runtime'), require('./ai')];
