@@ -69,3 +69,22 @@ test('logging callback failures do not break safe error handling', async () => {
   assert.equal(result.ok, false);
   assert.equal(result.text, 'Command failed. Please try again.');
 });
+
+test('handler enforces command role permissions', async () => {
+  const restricted = { secret: { permission: 'admin', execute: async () => 'secret' } };
+  const handle = createCommandHandler(restricted);
+  assert.equal((await handle('.secret', { role: 'user' })).ok, false);
+  assert.equal((await handle('.secret', { role: 'admin' })).text, 'secret');
+});
+
+test('handler enforces configured per-sender cooldowns', async () => {
+  const { createCooldownStore } = require('../src/core/cooldown');
+  const store = createCooldownStore({ durationMs: 1000 });
+  const limited = { slow: { cooldownMs: 1000, execute: async () => 'done' } };
+  const handle = createCommandHandler(limited, { cooldownStore: store });
+  assert.equal((await handle('.slow', { senderId: 'user-1' })).ok, true);
+  const second = await handle('.slow', { senderId: 'user-1' });
+  assert.equal(second.ok, false);
+  assert.match(second.text, /wait/i);
+  assert.equal((await handle('.slow', { senderId: 'user-2' })).ok, true);
+});
