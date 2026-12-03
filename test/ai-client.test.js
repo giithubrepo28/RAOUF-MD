@@ -33,3 +33,7 @@ test('AI client sends compatible request and reads assistant response', async ()
   assert.equal(captured.url, 'https://api.example.com/v1/chat/completions');
   assert.equal(captured.options.headers.Authorization, 'Bearer test-key');
 });
+
+test('AI client rejects oversized prompts before making a request', async () => {
+  await assert.rejects(() => askAi('x'.repeat(4001), { env: {} }), /too long/i);
+});
