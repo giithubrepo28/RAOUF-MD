@@ -9,5 +9,6 @@ module.exports = [
   require('./runtime'),
   require('./ai'),
   require('./group-settings'),
-  ...require('./warnings')
+  ...require('./warnings'),
+  ...require('./group-admin')
 ];
