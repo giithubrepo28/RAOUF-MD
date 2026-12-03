@@ -57,3 +57,15 @@ test('command errors are handled without leaking error details', async () => {
   assert.equal(result.ok, false);
   assert.doesNotMatch(result.text, /private detail/);
 });
+
+test('parseCommand rejects malformed names and oversized input', () => {
+  assert.equal(parseCommand('.bad/name'), null);
+  assert.equal(parseCommand('.' + 'x'.repeat(5000)), null);
+});
+
+test('logging callback failures do not break safe error handling', async () => {
+  const handle = createCommandHandler({ broken: { execute: async () => { throw new Error('private detail'); } } }, { onError: () => { throw new Error('logger failed'); } });
+  const result = await handle('.broken');
+  assert.equal(result.ok, false);
+  assert.equal(result.text, 'Command failed. Please try again.');
+});
