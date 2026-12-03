@@ -10,7 +10,8 @@ function isSettings(value) {
 }
 
 function validId(id) {
-  return typeof id === 'string' && id.length > 0 && id.length <= 160;
+  return typeof id === 'string' && id.length > 0 && id.length <= 160
+    && !['__proto__', 'prototype', 'constructor'].includes(id);
 }
 
 function createSettingsStore(options = {}) {
@@ -21,7 +22,8 @@ function createSettingsStore(options = {}) {
   });
 
   async function set(scope, id, key, value) {
-    if (!validId(id) || typeof key !== 'string' || !/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/.test(key)) {
+    if (!validId(id) || typeof key !== 'string' || !/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/.test(key)
+      || ['__proto__', 'prototype', 'constructor'].includes(key)) {
       throw new TypeError('Invalid setting key or ID');
     }
     await store.update(data => {
