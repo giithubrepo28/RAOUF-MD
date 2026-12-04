@@ -49,6 +49,8 @@ function createWhatsAppBridge(options = {}) {
   const onQr = typeof options.onQr === 'function' ? options.onQr : () => {};
   const onConnectionUpdate = typeof options.onConnectionUpdate === 'function'
     ? options.onConnectionUpdate : () => {};
+  const onGroupParticipantsUpdate = typeof options.onGroupParticipantsUpdate === 'function'
+    ? options.onGroupParticipantsUpdate : () => {};
   const onError = typeof options.onError === 'function' ? options.onError : () => {};
   let started = false;
 
@@ -92,6 +94,16 @@ function createWhatsAppBridge(options = {}) {
     }
   }
 
+  function handleGroupParticipantsUpdate(update = {}) {
+    try {
+      Promise.resolve(onGroupParticipantsUpdate(update)).catch(error => {
+        try { onError(error); } catch { /* Event processing must remain isolated. */ }
+      });
+    } catch (error) {
+      try { onError(error); } catch { /* Event processing must remain isolated. */ }
+    }
+  }
+
   function handleConnectionUpdate(update = {}) {
     if (typeof update.qr === 'string' && update.qr) {
       try { onQr(update.qr); } catch (error) { try { onError(error); } catch {} }
@@ -103,6 +115,7 @@ function createWhatsAppBridge(options = {}) {
     if (started) return false;
     events.on('messages.upsert', handleUpsert);
     events.on('connection.update', handleConnectionUpdate);
+    events.on('group-participants.update', handleGroupParticipantsUpdate);
     started = true;
     return true;
   }
@@ -111,11 +124,12 @@ function createWhatsAppBridge(options = {}) {
     if (!started) return false;
     events.off('messages.upsert', handleUpsert);
     events.off('connection.update', handleConnectionUpdate);
+    events.off('group-participants.update', handleGroupParticipantsUpdate);
     started = false;
     return true;
   }
 
-  return Object.freeze({ start, stop, handleUpsert, handleConnectionUpdate });
+  return Object.freeze({ start, stop, handleUpsert, handleConnectionUpdate, handleGroupParticipantsUpdate });
 }
 
 module.exports = { createWhatsAppBridge, extractText, extractMentionedUserId };
