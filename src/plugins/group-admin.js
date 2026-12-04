@@ -35,7 +35,7 @@ function command(name, description) {
         return 'WhatsApp adapter is not connected yet. No group action was performed.';
       }
       if (!result.ok) return 'Action could not be completed: ' + result.reason + '.';
-      if (name === 'ban') return 'Member added to the bot-managed ban list. If WhatsApp is connected and the bot is a group admin, removal is attempted now. Automatic blocking if the member rejoins is not enabled yet.';
+      if (name === 'ban') return 'Member added to the bot-managed ban list. If they rejoin, removal will be attempted automatically.';
       if (name === 'mute') return 'Member added to the bot-managed mute list. They can no longer use bot commands in this group until unmuted.';
       if (name === 'unban') return 'Member removed from the bot-managed ban list.';
       if (name === 'unmute') return 'Member removed from the bot-managed mute list.';
