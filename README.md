@@ -34,7 +34,7 @@ A modular WhatsApp bot project built with Node.js. The project is developed offl
 - `.mute @member` adds the member to a persistent bot-command restriction list. The offline command handler checks this list for ordinary users in groups. This is not a WhatsApp-wide mute and does not stop the person sending messages in WhatsApp.
 - `.unmute @member` removes the bot-command restriction.
 - All commands require admin permission, group context, and a trusted mentioned member ID. Self-targeting and targeting another admin/owner are rejected by the command plugin.
-- The WhatsApp adapter is not connected. Do not interpret the offline foundations as live WhatsApp actions.
+- Live WhatsApp messaging is available only when the Baileys client is explicitly enabled. Group moderation actions that require participant removal still need their adapter wiring; do not interpret bot-managed ban/mute lists as WhatsApp-wide enforcement.
 
 Group settings are managed with `.groupsettings`, `.groupsettings antilink on|off`, and `.groupsettings antispam on|off`. Warning commands are `.warn @member reason`, `.warnings @member`, and `.resetwarn @member`.
 
@@ -89,4 +89,4 @@ Without `BOT_WHATSAPP_ENABLED=true`, `npm start` remains in offline development 
 
 ## Security
 
-Never commit WhatsApp session files, API keys, passwords, or private tokens. Use environment variables for secrets. Use only authorized APIs and respect provider terms, rate limits, privacy, and copyright. WhatsApp connection and pairing remain disabled until the final integration phase.
+Never commit WhatsApp session files, API keys, passwords, or private tokens. Use environment variables for secrets. Use only authorized APIs and respect provider terms, rate limits, privacy, and copyright. WhatsApp connection is opt-in and must be enabled explicitly. Protect the local authentication folder as a credential.
