@@ -30,6 +30,20 @@ function extractMentionedUserId(message) {
     ? mentions[0] : null;
 }
 
+// Returns the image message when the message itself is an image or replies
+// to one; null otherwise. Only the presence is checked here — downloading
+// the bytes is the adapter's job (resolveMedia).
+function extractImageMessage(message = {}) {
+  const content = unwrapMessage(message);
+  if (content.imageMessage) return content.imageMessage;
+  const quoted = content.extendedTextMessage?.contextInfo?.quotedMessage;
+  if (quoted) {
+    const quotedContent = unwrapMessage({ message: quoted });
+    if (quotedContent.imageMessage) return quotedContent.imageMessage;
+  }
+  return null;
+}
+
 function createWhatsAppBridge(options = {}) {
   const socket = options.socket;
   const handleCommand = options.handleCommand;
@@ -46,6 +60,8 @@ function createWhatsAppBridge(options = {}) {
   const resolveRole = typeof options.resolveRole === 'function' ? options.resolveRole : async () => 'user';
   const resolveMentionedRole = typeof options.resolveMentionedRole === 'function'
     ? options.resolveMentionedRole : async () => 'user';
+  const resolveMedia = typeof options.resolveMedia === 'function' ? options.resolveMedia : async () => null;
+  const reminderService = options.reminderService || null;
   const onQr = typeof options.onQr === 'function' ? options.onQr : () => {};
   const onConnectionUpdate = typeof options.onConnectionUpdate === 'function'
     ? options.onConnectionUpdate : () => {};
@@ -73,6 +89,15 @@ function createWhatsAppBridge(options = {}) {
         const mentionedUserId = extractMentionedUserId(message);
         const mentionedUserRole = mentionedUserId
           ? await resolveMentionedRole({ chatId, mentionedUserId, isGroup, message }) : 'user';
+        let mediaBuffer = null;
+        if (extractImageMessage(message)) {
+          try {
+            const downloaded = await resolveMedia({ message });
+            if (Buffer.isBuffer(downloaded) && downloaded.length > 0) mediaBuffer = downloaded;
+          } catch (error) {
+            try { onError(error); } catch { /* Media download failure must not block the command. */ }
+          }
+        }
         const context = {
           chatId,
           senderId,
@@ -82,10 +107,16 @@ function createWhatsAppBridge(options = {}) {
           botId: socket.user?.id || null,
           mentionedUserId,
           mentionedUserRole: typeof mentionedUserRole === 'string' ? mentionedUserRole : 'user',
+          mediaBuffer,
           message
         };
         const result = await handleCommand(text, context);
-        if (result && typeof result.text === 'string' && result.text.trim()) {
+        if (result && Buffer.isBuffer(result.sticker)) {
+          await socket.sendMessage(chatId, { sticker: result.sticker }, { quoted: message });
+        } else if (result && Buffer.isBuffer(result.image)) {
+          const caption = typeof result.text === 'string' && result.text.trim() ? result.text : undefined;
+          await socket.sendMessage(chatId, { image: result.image, caption }, { quoted: message });
+        } else if (result && typeof result.text === 'string' && result.text.trim()) {
           await socket.sendMessage(chatId, { text: result.text }, { quoted: message });
         }
       } catch (error) {
@@ -116,6 +147,11 @@ function createWhatsAppBridge(options = {}) {
     events.on('messages.upsert', handleUpsert);
     events.on('connection.update', handleConnectionUpdate);
     events.on('group-participants.update', handleGroupParticipantsUpdate);
+    if (reminderService && typeof reminderService.setDeliver === 'function') {
+      reminderService.setDeliver(async reminder => {
+        await socket.sendMessage(reminder.chatId, { text: '⏰ Reminder: ' + reminder.text });
+      });
+    }
     started = true;
     return true;
   }
@@ -125,6 +161,9 @@ function createWhatsAppBridge(options = {}) {
     events.off('messages.upsert', handleUpsert);
     events.off('connection.update', handleConnectionUpdate);
     events.off('group-participants.update', handleGroupParticipantsUpdate);
+    if (reminderService && typeof reminderService.setDeliver === 'function') {
+      reminderService.setDeliver(null);
+    }
     started = false;
     return true;
   }
@@ -132,4 +171,4 @@ function createWhatsAppBridge(options = {}) {
   return Object.freeze({ start, stop, handleUpsert, handleConnectionUpdate, handleGroupParticipantsUpdate });
 }
 
-module.exports = { createWhatsAppBridge, extractText, extractMentionedUserId };
+module.exports = { createWhatsAppBridge, extractText, extractMentionedUserId, extractImageMessage };

@@ -46,6 +46,15 @@ function createCommandHandler(commands, options = {}) {
 
     try {
       const output = await command.execute({ ...context, commands, args: parsed.args, commandName: parsed.name });
+      // Commands may return media alongside text (stickers, images). The
+      // bridge sends those; plain strings keep the original behaviour.
+      if (output && typeof output === 'object'
+        && (Buffer.isBuffer(output.sticker) || Buffer.isBuffer(output.image))) {
+        const result = { ok: true, text: String(output.text ?? '') };
+        if (Buffer.isBuffer(output.sticker)) result.sticker = output.sticker;
+        if (Buffer.isBuffer(output.image)) result.image = output.image;
+        return result;
+      }
       return { ok: true, text: String(output ?? '') };
     } catch (error) {
       if (typeof options.onError === 'function') {

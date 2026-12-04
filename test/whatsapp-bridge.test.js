@@ -115,6 +115,82 @@ test('bridge validates required dependencies', () => {
   assert.throws(() => createWhatsAppBridge({ socket: makeSocket() }), /command handler/);
 });
 
+test('bridge sends sticker and image results as media, not text', async () => {
+  const socket = makeSocket();
+  const bridge = createWhatsAppBridge({
+    socket,
+    handleCommand: async text => {
+      if (text === '.sticker') return { ok: true, text: 'Sticker ready.', sticker: Buffer.from('webp') };
+      return { ok: true, text: 'Image ready.', image: Buffer.from('png') };
+    }
+  });
+  bridge.start();
+  await bridge.handleUpsert({ messages: [
+    { key: { remoteJid: 'user@s.whatsapp.net' }, message: { conversation: '.sticker' } },
+    { key: { remoteJid: 'user@s.whatsapp.net' }, message: { conversation: '.toimg' } }
+  ] });
+  assert.equal(socket.sent.length, 2);
+  assert.ok(Buffer.isBuffer(socket.sent[0][1].sticker));
+  assert.equal(socket.sent[0][1].sticker.toString(), 'webp');
+  assert.equal(socket.sent[0][1].text, undefined);
+  assert.ok(Buffer.isBuffer(socket.sent[1][1].image));
+  assert.equal(socket.sent[1][1].caption, 'Image ready.');
+  bridge.stop();
+});
+
+test('bridge downloads quoted and direct images into mediaBuffer only', async () => {
+  const socket = makeSocket();
+  const downloads = [];
+  const seen = [];
+  const bridge = createWhatsAppBridge({
+    socket,
+    handleCommand: async (_text, context) => { seen.push(context.mediaBuffer); return null; },
+    resolveMedia: async ({ message }) => {
+      downloads.push(message);
+      return Buffer.from('image-bytes');
+    }
+  });
+  bridge.start();
+  await bridge.handleUpsert({ messages: [
+    {
+      key: { remoteJid: 'user@s.whatsapp.net' },
+      message: { extendedTextMessage: { text: '.sticker', contextInfo: { quotedMessage: { imageMessage: { mimetype: 'image/jpeg' } } } } }
+    },
+    {
+      key: { remoteJid: 'user@s.whatsapp.net' },
+      message: { imageMessage: { caption: '.sticker', mimetype: 'image/png' } }
+    },
+    { key: { remoteJid: 'user@s.whatsapp.net' }, message: { conversation: '.ping' } }
+  ] });
+  assert.equal(downloads.length, 2);
+  assert.equal(seen.length, 3);
+  assert.ok(Buffer.isBuffer(seen[0]));
+  assert.ok(Buffer.isBuffer(seen[1]));
+  assert.equal(seen[2], null);
+  bridge.stop();
+});
+
+test('bridge wires reminder delivery on start and clears it on stop', async () => {
+  const socket = makeSocket();
+  let deliver = 'unset';
+  const reminderService = {
+    setDeliver(fn) { deliver = fn; }
+  };
+  const bridge = createWhatsAppBridge({
+    socket,
+    handleCommand: async () => null,
+    reminderService
+  });
+  assert.equal(bridge.start(), true);
+  assert.equal(typeof deliver, 'function');
+  await deliver({ chatId: 'user@s.whatsapp.net', text: 'call mom' });
+  assert.equal(socket.sent.length, 1);
+  assert.equal(socket.sent[0][0], 'user@s.whatsapp.net');
+  assert.equal(socket.sent[0][1].text, '⏰ Reminder: call mom');
+  assert.equal(bridge.stop(), true);
+  assert.equal(deliver, null);
+});
+
 test('bridge forwards group participant update events and unregisters on stop', async () => {
   const socket = makeSocket();
   const updates = [];

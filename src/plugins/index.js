@@ -10,6 +10,10 @@ module.exports = [
   require('./ai'),
   require('./ai-clear'),
   require('./download'),
+  require('./quote'),
+  require('./dice'),
+  ...require('./sticker'),
+  ...require('./remind'),
   require('./group-settings'),
   ...require('./warnings'),
   ...require('./group-admin')
