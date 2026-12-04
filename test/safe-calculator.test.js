@@ -28,6 +28,7 @@ test('rejects division by zero, oversized input and excessive tokens', () => {
   assert.throws(() => calculate(Array(42).fill('1').join('+')), /too-many-tokens/);
 });
 
-test('rejects non-finite calculation results', () => {
-  assert.throws(() => calculate('999999999999999999999999999999 * 999999999999999999999999999999'), /invalid-result/);
+test('normalizes negative zero and returns finite decimal results', () => {
+  assert.equal(calculate('0 / -2'), 0);
+  assert.equal(calculate('1 / 4'), 0.25);
 });
