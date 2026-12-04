@@ -60,6 +60,7 @@ Configure `AI_API_URL`, `AI_API_KEY`, and `AI_MODEL` in a private environment. T
 - [x] Safe media provider registry, HTTPS URL validation, exact-host routing, and `.download` command foundation
 - [ ] Live authorized media download provider adapters
 - [ ] Sticker creation and conversion
+- [x] Safe arithmetic calculator command (`.calc` / `.calculate`) with bounded parsing and no `eval`
 - [ ] Additional utility and information commands
 - [x] WhatsApp message bridge foundation with inbound command routing, group/private identity, quoted replies, QR/update callbacks, and injectable role resolution
 - [x] Opt-in Baileys connection client with multi-file session storage, terminal QR rendering, credential persistence, and reconnect handling
