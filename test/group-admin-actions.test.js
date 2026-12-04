@@ -49,3 +49,40 @@ test('invalid identifiers and unknown actions are rejected', async () => {
   assert.equal((await actions.act('ban', '', 'user-1')).reason, 'invalid-target');
   assert.equal((await actions.act('dance', 'group-1', 'user-1')).reason, 'unsupported-action');
 });
+
+test('rejoining banned members are removed through the WhatsApp adapter', async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'raouf-ban-rejoin-'));
+  try {
+    const settingsStore = createSettingsStore({ filePath: path.join(directory, 'settings.json') });
+    const removed = [];
+    const actions = createGroupAdminActions({
+      settingsStore,
+      adapter: { removeParticipant: async (...args) => removed.push(args) }
+    });
+    await actions.act('ban', 'group@g.us', 'banned@s.whatsapp.net');
+    removed.length = 0;
+    const result = await actions.handleParticipantUpdate({
+      id: 'group@g.us',
+      action: 'add',
+      participants: ['banned@s.whatsapp.net', 'ordinary@s.whatsapp.net']
+    });
+    assert.deepEqual(result, { checked: 2, removed: 1 });
+    assert.deepEqual(removed, [['group@g.us', 'banned@s.whatsapp.net']]);
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('ban rejoin enforcement ignores non-add events and invalid group updates', async () => {
+  const removed = [];
+  const actions = createGroupAdminActions({
+    adapter: { removeParticipant: async (...args) => removed.push(args) }
+  });
+  assert.deepEqual(await actions.handleParticipantUpdate({
+    id: 'group@g.us', action: 'remove', participants: ['member@s.whatsapp.net']
+  }), { checked: 0, removed: 0 });
+  assert.deepEqual(await actions.handleParticipantUpdate({
+    id: 'not-a-group', action: 'add', participants: ['member@s.whatsapp.net']
+  }), { checked: 0, removed: 0 });
+  assert.equal(removed.length, 0);
+});
