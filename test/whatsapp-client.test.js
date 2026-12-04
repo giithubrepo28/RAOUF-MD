@@ -36,7 +36,6 @@ test('client starts a socket, bridges messages, and persists credential updates'
   const mock = mockBaileys();
   const qrOutput = [];
   const statuses = [];
-  const replies = [];
   const client = createWhatsAppClient({
     handleCommand: async () => ({ ok: true, text: 'RAOUF-MD online' }),
     loadBaileys: async () => mock.module,
