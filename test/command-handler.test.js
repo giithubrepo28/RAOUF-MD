@@ -88,3 +88,18 @@ test('handler enforces configured per-sender cooldowns', async () => {
   assert.match(second.text, /wait/i);
   assert.equal((await handle('.slow', { senderId: 'user-2' })).ok, true);
 });
+
+
+test('calculator command supports arithmetic and alias', async () => {
+  const handle = createCommandHandler(commands);
+  assert.equal((await handle('.calc (2 + 3) * 4')).text, '🧮 Result: 20');
+  assert.equal((await handle('.calculate 10 / 2')).text, '🧮 Result: 5');
+});
+
+test('calculator command rejects unsafe expressions', async () => {
+  const handle = createCommandHandler(commands);
+  const result = await handle('.calc process.exit()');
+  assert.equal(result.ok, true);
+  assert.match(result.text, /Invalid expression/i);
+  assert.doesNotMatch(result.text, /private|stack/i);
+});
