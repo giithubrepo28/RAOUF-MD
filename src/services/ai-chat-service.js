@@ -17,8 +17,6 @@ function createAiChatService(options = {}) {
     }
     const key = id.trim();
     const history = conversations.get(key) || [];
-    conversations.delete(key);
-    conversations.set(key, history);
     return { key, history };
   }
 
@@ -38,6 +36,7 @@ function createAiChatService(options = {}) {
     if (typeof answer !== 'string' || !answer.trim()) throw new Error('AI provider returned an empty response.');
     const next = [...history, { role: 'user', content: message.trim() }, { role: 'assistant', content: answer.trim() }]
       .slice(-maxHistory);
+    conversations.delete(key);
     conversations.set(key, next);
     while (conversations.size > maxConversations) conversations.delete(conversations.keys().next().value);
     return answer.trim();
