@@ -116,6 +116,7 @@ function createWhatsAppClient(options = {}) {
         handleCommand: options.handleCommand,
         resolveRole,
         resolveMentionedRole,
+        onGroupParticipantsUpdate: options.onGroupParticipantsUpdate,
         onQr: qr => {
           try {
             const terminalQr = loadQr();
