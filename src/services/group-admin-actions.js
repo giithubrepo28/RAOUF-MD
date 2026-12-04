@@ -57,11 +57,30 @@ function createGroupAdminActions(options = {}) {
     return { ok: false, reason: 'unsupported-action' };
   }
 
-  return Object.freeze({
-    act,
-    isBanned: async (groupId, userId) => (await settings.getGroup(groupId)).bannedUsers?.includes(userId) === true,
-    isMuted: async (groupId, userId) => (await settings.getGroup(groupId)).mutedUsers?.includes(userId) === true
-  });
+  async function handleParticipantUpdate(update = {}) {
+    if (update.action !== 'add' || typeof update.id !== 'string'
+      || !update.id.endsWith('@g.us') || !Array.isArray(update.participants)
+      || !adapter || typeof adapter.removeParticipant !== 'function') {
+      return { checked: 0, removed: 0 };
+    }
+    let removed = 0;
+    for (const userId of update.participants) {
+      if (!validId(userId) || !(await isBanned(update.id, userId))) continue;
+      await adapter.removeParticipant(update.id, userId);
+      removed += 1;
+    }
+    return { checked: update.participants.length, removed };
+  }
+
+  async function isBanned(groupId, userId) {
+    return (await settings.getGroup(groupId)).bannedUsers?.includes(userId) === true;
+  }
+
+  async function isMuted(groupId, userId) {
+    return (await settings.getGroup(groupId)).mutedUsers?.includes(userId) === true;
+  }
+
+  return Object.freeze({ act, isBanned, isMuted, handleParticipantUpdate });
 }
 
 module.exports = { createGroupAdminActions, validId };
