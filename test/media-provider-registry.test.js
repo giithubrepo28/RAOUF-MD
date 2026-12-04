@@ -43,3 +43,20 @@ test('rejects duplicate hosts, private provider hosts and malformed providers', 
   assert.throws(() => createMediaProviderRegistry([{ hosts: ['127.0.0.1'], download() {} }]), /public hostname/);
   assert.throws(() => createMediaProviderRegistry([{ hosts: [], download: true }]), /provider/);
 });
+
+test('search delegates to the first provider that supports it', async () => {
+  const registry = createMediaProviderRegistry([
+    { hosts: ['a.example'], async download() { return { ok: true, text: 'a' }; } },
+    { hosts: ['b.example'], async download() { return { ok: true, text: 'b' }; }, async search(query) { return { ok: true, text: 'found: ' + query }; } }
+  ]);
+  assert.deepEqual(await registry.search('hello'), { ok: true, text: 'found: hello' });
+});
+
+test('search reports search-unavailable when no provider supports it', async () => {
+  const registry = createMediaProviderRegistry([
+    { hosts: ['a.example'], async download() { return { ok: true, text: 'a' }; } }
+  ]);
+  assert.deepEqual(await registry.search('hello'), { ok: false, reason: 'search-unavailable' });
+  assert.deepEqual(await registry.search(''), { ok: false, reason: 'invalid-query' });
+  assert.deepEqual(await registry.search('   '), { ok: false, reason: 'invalid-query' });
+});

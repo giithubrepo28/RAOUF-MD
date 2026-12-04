@@ -75,6 +75,13 @@ function createMediaProviderRegistry(providers = []) {
       const provider = byHost.get(checked.host);
       if (!provider) return { ok: false, reason: 'provider-unavailable' };
       return provider.download(checked.url, context);
+    },
+    async search(query, context = {}) {
+      if (typeof query !== 'string' || !query.trim()) return { ok: false, reason: 'invalid-query' };
+      for (const provider of providers) {
+        if (typeof provider.search === 'function') return provider.search(query, context);
+      }
+      return { ok: false, reason: 'search-unavailable' };
     }
   });
 }
