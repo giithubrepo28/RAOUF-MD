@@ -17,8 +17,6 @@ function createAiChatService(options = {}) {
     }
     const key = id.trim();
     const history = conversations.get(key) || [];
-    conversations.delete(key);
-    conversations.set(key, history);
     return { key, history };
   }
 
