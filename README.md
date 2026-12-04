@@ -56,8 +56,36 @@ Configure `AI_API_URL`, `AI_API_KEY`, and `AI_MODEL` in a private environment. T
 - [ ] Sticker creation and conversion
 - [ ] Additional utility and information commands
 - [x] WhatsApp message bridge foundation with inbound command routing, group/private identity, quoted replies, QR/update callbacks, and injectable role resolution
-- [ ] Baileys socket creation, terminal QR rendering, reconnect policy, and live pairing
+- [x] Opt-in Baileys connection client with multi-file session storage, terminal QR rendering, credential persistence, and reconnect handling
 - [ ] Live moderation actions wired to the WhatsApp bridge
+
+
+## Live WhatsApp connection (Baileys)
+
+The live connection is opt-in. Install dependencies first:
+
+```bash
+npm install
+```
+
+On Windows PowerShell:
+
+```powershell
+$env:BOT_WHATSAPP_ENABLED = "true"
+npm start
+```
+
+On macOS/Linux:
+
+```bash
+BOT_WHATSAPP_ENABLED=true npm start
+```
+
+When the QR appears, open WhatsApp on your phone, go to **Linked devices**, and scan it. The local session is stored in `auth_info/` by default (ignored by Git). To choose another private folder, set `BOT_WHATSAPP_AUTH_DIR`. Never upload that folder or share its contents.
+
+Optional: set `BOT_OWNER_JID` to the owner's exact WhatsApp JID (for example, `923001234567@s.whatsapp.net`) to grant the owner role. Group admin roles are read from WhatsApp group metadata. Keep the bot's linked session private and use it only for permitted, non-spam automation.
+
+Without `BOT_WHATSAPP_ENABLED=true`, `npm start` remains in offline development mode. This project uses the community-maintained Baileys WhatsApp Web library; it is not an official WhatsApp API integration. WhatsApp may change its web protocol, and the library may stop working until updated.
 
 ## Security
 
