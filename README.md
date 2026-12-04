@@ -18,7 +18,8 @@ A modular WhatsApp bot project built with Node.js. The project is developed offl
 - `src/core/moderation.js` provides anti-link detection and a bounded spam guard.
 - `src/services/group-moderation.js` combines group settings with anti-link and anti-spam decisions and records automatic warnings.
 - `src/services/warning-store.js` persists bounded per-member warning histories.
-- `src/services/group-admin-actions.js` stores bot-managed ban/mute lists and delegates kick to an injected WhatsApp adapter.
+- `src/services/group-admin-actions.js` stores bot-managed ban/mute lists and delegates participant removal to an injected WhatsApp adapter.
+- `src/services/whatsapp-group-adapter.js` connects moderation actions to the active Baileys socket and verifies that the bot is a group admin before removing a member.
 - `src/plugins/group-admin.js` provides admin-only `.kick`, `.ban`, `.unban`, `.mute`, and `.unmute` commands. Targets are accepted only from trusted `mentionedUserId` metadata.
 - `src/plugins/` contains built-in commands; no remote or arbitrary plugin code is executed.
 - `src/services/ai-client.js` provides optional OpenAI-compatible chat-completions integration.
@@ -28,13 +29,13 @@ A modular WhatsApp bot project built with Node.js. The project is developed offl
 
 ## Group admin command behavior and limitations
 
-- `.kick @member` requires an injected adapter implementing `removeParticipant(groupId, userId)`. Without it, the command clearly reports that no action was performed.
-- `.ban @member` adds the member to a persistent bot-managed ban list. The future WhatsApp adapter must enforce that list on participant-join events; if an adapter is injected, the service also requests removal.
+- `.kick @member` uses the live Baileys adapter to remove the exact mentioned member. The bot must be a group admin, and the target must be a current non-admin participant.
+- `.ban @member` adds the member to a persistent bot-managed ban list and attempts immediate removal when connected. Automatic blocking if the member rejoins is not implemented yet.
 - `.unban @member` removes the member from the bot-managed ban list.
 - `.mute @member` adds the member to a persistent bot-command restriction list. The offline command handler checks this list for ordinary users in groups. This is not a WhatsApp-wide mute and does not stop the person sending messages in WhatsApp.
 - `.unmute @member` removes the bot-command restriction.
 - All commands require admin permission, group context, and a trusted mentioned member ID. Self-targeting and targeting another admin/owner are rejected by the command plugin.
-- Live WhatsApp messaging is available only when the Baileys client is explicitly enabled. Group moderation actions that require participant removal still need their adapter wiring; do not interpret bot-managed ban/mute lists as WhatsApp-wide enforcement.
+- Live WhatsApp messaging and participant removal are available only when the Baileys client is explicitly enabled and the bot is a group admin. Bot-managed mute only blocks bot commands; it does not stop ordinary WhatsApp messages.
 
 Group settings are managed with `.groupsettings`, `.groupsettings antilink on|off`, and `.groupsettings antispam on|off`. Warning commands are `.warn @member reason`, `.warnings @member`, and `.resetwarn @member`.
 
@@ -50,14 +51,15 @@ Configure `AI_API_URL`, `AI_API_KEY`, and `AI_MODEL` in a private environment. T
 - [x] JSON persistence and group settings
 - [x] Anti-link and anti-spam decision foundations
 - [x] Persistent warning system and automatic moderation warnings
-- [x] Admin kick/ban/unban/mute/unmute command framework with explicit adapter boundaries
+- [x] Admin kick/ban/unban/mute/unmute command framework with live Baileys participant-removal adapter
+- [ ] Automatic rejoin blocking for members on the bot-managed ban list
 - [x] Safe media provider registry, HTTPS URL validation, exact-host routing, and `.download` command foundation
 - [ ] Live authorized media download provider adapters
 - [ ] Sticker creation and conversion
 - [ ] Additional utility and information commands
 - [x] WhatsApp message bridge foundation with inbound command routing, group/private identity, quoted replies, QR/update callbacks, and injectable role resolution
 - [x] Opt-in Baileys connection client with multi-file session storage, terminal QR rendering, credential persistence, and reconnect handling
-- [ ] Live moderation actions wired to the WhatsApp bridge
+- [x] Live kick and immediate ban-removal actions wired to the Baileys socket
 
 
 ## Live WhatsApp connection (Baileys)

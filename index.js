@@ -6,10 +6,12 @@ const { createCommandHandler } = require('./src/core/command-handler');
 const { createCooldownStore } = require('./src/core/cooldown');
 const { createGroupAdminActions } = require('./src/services/group-admin-actions');
 const { createWhatsAppClient } = require('./src/services/whatsapp-client');
+const { createWhatsAppGroupAdapter } = require('./src/services/whatsapp-group-adapter');
 const { createLogger } = require('./src/core/logger');
 
 const logger = createLogger({ level: process.env.LOG_LEVEL || 'info' });
-const groupAdminActions = createGroupAdminActions();
+const whatsappGroupAdapter = createWhatsAppGroupAdapter();
+const groupAdminActions = createGroupAdminActions({ adapter: whatsappGroupAdapter });
 const cooldownStore = createCooldownStore({ durationMs: 1500 });
 
 const handleCommand = createCommandHandler(commands, {
@@ -38,6 +40,7 @@ async function main() {
   const client = createWhatsAppClient({
     handleCommand,
     prefix: config.prefix,
+    moderationAdapter: whatsappGroupAdapter,
     ownerJid: process.env.BOT_OWNER_JID || undefined,
     authDir: process.env.BOT_WHATSAPP_AUTH_DIR || undefined,
     onStatus: event => {
