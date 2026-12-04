@@ -60,17 +60,20 @@ test('bridge uses participant identity for group commands and resolves role', as
   const bridge = createWhatsAppBridge({
     socket,
     handleCommand: async (_text, context) => { captured = context; return null; },
-    resolveRole: async () => 'admin'
+    resolveRole: async () => 'admin',
+    resolveMentionedRole: async () => 'member'
   });
   bridge.start();
   await bridge.handleUpsert({ messages: [{
     key: { remoteJid: 'group@g.us', participant: 'member@s.whatsapp.net' },
-    message: { conversation: '.kick @someone' }
+    message: { extendedTextMessage: { text: '.kick @someone', contextInfo: { mentionedJid: ['target@s.whatsapp.net'] } } }
   }] });
   assert.equal(captured.senderId, 'member@s.whatsapp.net');
   assert.equal(captured.groupId, 'group@g.us');
   assert.equal(captured.isGroup, true);
   assert.equal(captured.role, 'admin');
+  assert.equal(captured.mentionedUserId, 'target@s.whatsapp.net');
+  assert.equal(captured.mentionedUserRole, 'member');
   assert.equal(captured.botId, 'bot@s.whatsapp.net');
 });
 
