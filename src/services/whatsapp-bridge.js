@@ -44,6 +44,8 @@ function createWhatsAppBridge(options = {}) {
     throw new TypeError('The WhatsApp socket must expose an event emitter.');
   }
   const resolveRole = typeof options.resolveRole === 'function' ? options.resolveRole : async () => 'user';
+  const resolveMentionedRole = typeof options.resolveMentionedRole === 'function'
+    ? options.resolveMentionedRole : async () => 'user';
   const onQr = typeof options.onQr === 'function' ? options.onQr : () => {};
   const onConnectionUpdate = typeof options.onConnectionUpdate === 'function'
     ? options.onConnectionUpdate : () => {};
@@ -66,6 +68,9 @@ function createWhatsAppBridge(options = {}) {
         const senderId = isGroup ? (key.participant || message.participant) : chatId;
         if (!senderId) continue;
         const role = await resolveRole({ chatId, senderId, isGroup, message });
+        const mentionedUserId = extractMentionedUserId(message);
+        const mentionedUserRole = mentionedUserId
+          ? await resolveMentionedRole({ chatId, mentionedUserId, isGroup, message }) : 'user';
         const context = {
           chatId,
           senderId,
@@ -73,7 +78,8 @@ function createWhatsAppBridge(options = {}) {
           groupId: isGroup ? chatId : null,
           role: typeof role === 'string' ? role : 'user',
           botId: socket.user?.id || null,
-          mentionedUserId: extractMentionedUserId(message),
+          mentionedUserId,
+          mentionedUserRole: typeof mentionedUserRole === 'string' ? mentionedUserRole : 'user',
           message
         };
         const result = await handleCommand(text, context);
