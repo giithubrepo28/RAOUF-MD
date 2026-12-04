@@ -7,14 +7,17 @@ const { createCooldownStore } = require('./src/core/cooldown');
 const { createGroupAdminActions } = require('./src/services/group-admin-actions');
 const { createWhatsAppClient } = require('./src/services/whatsapp-client');
 const { createWhatsAppGroupAdapter } = require('./src/services/whatsapp-group-adapter');
+const { createReminderService } = require('./src/services/reminder');
+const { startHealthServer } = require('./src/services/health-server');
 const { createLogger } = require('./src/core/logger');
 
 const logger = createLogger({ level: process.env.LOG_LEVEL || 'info' });
 const whatsappGroupAdapter = createWhatsAppGroupAdapter();
 const groupAdminActions = createGroupAdminActions({ adapter: whatsappGroupAdapter });
 const cooldownStore = createCooldownStore({ durationMs: 1500 });
+const reminderService = createReminderService();
 
-const handleCommand = createCommandHandler(commands, {
+const rawHandleCommand = createCommandHandler(commands, {
   prefix: config.prefix,
   cooldownStore,
   isMuted: async context => Boolean(
@@ -22,6 +25,10 @@ const handleCommand = createCommandHandler(commands, {
       && await groupAdminActions.isMuted(context.groupId, context.senderId)
   )
 });
+
+// Every command path (live bridge and offline smoke check) receives the
+// reminder service in its context.
+const handleCommand = (input, context = {}) => rawHandleCommand(input, { ...context, reminderService });
 
 async function main() {
   console.log('\n🤖 ' + config.name + ' v' + config.version);
@@ -43,6 +50,8 @@ async function main() {
     moderationAdapter: whatsappGroupAdapter,
     onGroupParticipantsUpdate: update => groupAdminActions.handleParticipantUpdate(update),
     ownerJid: process.env.BOT_OWNER_JID || undefined,
+    ownerNumbers: config.ownerNumbers,
+    reminderService,
     authDir: process.env.BOT_WHATSAPP_AUTH_DIR || undefined,
     onStatus: event => {
       if (event.status === 'qr-ready') console.log('Scan the QR code above with WhatsApp > Linked devices.');
@@ -57,10 +66,21 @@ async function main() {
     })
   });
 
+  // Hosts like Render require the process to bind $PORT. The health
+  // endpoint is only started when PORT is set (and only in live mode, so
+  // the offline smoke check still exits).
+  let healthServer = null;
+  const healthPort = Number(process.env.PORT);
+  if (Number.isInteger(healthPort) && healthPort > 0 && healthPort <= 65535) {
+    healthServer = await startHealthServer(healthPort);
+    console.log('Health endpoint: http://0.0.0.0:' + healthServer.port + '/health');
+  }
+
   await client.start();
   const shutdown = async signal => {
     console.log('\nReceived ' + signal + '. Closing WhatsApp connection...');
     await client.stop();
+    if (healthServer) await healthServer.close();
   };
   process.once('SIGINT', () => shutdown('SIGINT').finally(() => { process.exitCode = 0; }));
   process.once('SIGTERM', () => shutdown('SIGTERM').finally(() => { process.exitCode = 0; }));
