@@ -2,6 +2,7 @@
 
 const path = require('node:path');
 const { createWhatsAppBridge } = require('./whatsapp-bridge');
+const { normalizeJid } = require('../core/util');
 
 function defaultLoadBaileys() {
   return import('@whiskeysockets/baileys');
@@ -36,6 +37,12 @@ function createWhatsAppClient(options = {}) {
   let authState = null;
   let saveCredentials = null;
   let disconnectReason = null;
+  // Short-lived group metadata cache (M7): one moderation command used to
+  // trigger up to 3 metadata fetches. Entries expire after 60 s and are
+  // dropped for a group when its participants change.
+  const metadataCache = new Map();
+  const METADATA_TTL_MS = 60000;
+  const ownerJid = options.ownerJid ? normalizeJid(options.ownerJid) : null;
 
   function reportError(error) {
     try { onError(error); } catch { /* Observability must not crash the client. */ }
@@ -53,11 +60,22 @@ function createWhatsAppClient(options = {}) {
     }, reconnectDelayMs);
   }
 
+  async function getGroupMetadata(chatId) {
+    if (!socket || typeof socket.groupMetadata !== 'function') {
+      throw new Error('WhatsApp is not connected.');
+    }
+    const cached = metadataCache.get(chatId);
+    if (cached && cached.expiresAt > Date.now()) return cached.metadata;
+    const metadata = await socket.groupMetadata(chatId);
+    metadataCache.set(chatId, { metadata, expiresAt: Date.now() + METADATA_TTL_MS });
+    return metadata;
+  }
+
   async function resolveRole({ chatId, senderId, isGroup }) {
-    if (options.ownerJid && senderId === options.ownerJid) return 'owner';
+    if (ownerJid && senderId && normalizeJid(senderId) === ownerJid) return 'owner';
     if (!isGroup || !socket || typeof socket.groupMetadata !== 'function') return 'user';
     try {
-      const metadata = await socket.groupMetadata(chatId);
+      const metadata = await getGroupMetadata(chatId);
       const member = metadata?.participants?.find(participant =>
         participant.id === senderId || participant.jid === senderId);
       if (member?.admin === 'superadmin') return 'superadmin';
@@ -71,7 +89,7 @@ function createWhatsAppClient(options = {}) {
   async function resolveMentionedRole({ chatId, mentionedUserId, isGroup }) {
     if (!isGroup || !socket || typeof socket.groupMetadata !== 'function') return 'user';
     try {
-      const metadata = await socket.groupMetadata(chatId);
+      const metadata = await getGroupMetadata(chatId);
       const member = metadata?.participants?.find(participant =>
         participant.id === mentionedUserId || participant.jid === mentionedUserId);
       if (member?.admin === 'superadmin') return 'superadmin';
@@ -107,6 +125,9 @@ function createWhatsAppClient(options = {}) {
       socket = nextSocket;
       if (options.moderationAdapter && typeof options.moderationAdapter.setSocket === 'function') {
         options.moderationAdapter.setSocket(nextSocket);
+      }
+      if (options.moderationAdapter && typeof options.moderationAdapter.setMetadataFetcher === 'function') {
+        options.moderationAdapter.setMetadataFetcher(getGroupMetadata);
       }
       disconnectReason = baileys.DisconnectReason || {};
 
