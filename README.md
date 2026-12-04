@@ -30,7 +30,7 @@ A modular WhatsApp bot project built with Node.js. The project is developed offl
 ## Group admin command behavior and limitations
 
 - `.kick @member` uses the live Baileys adapter to remove the exact mentioned member. The bot must be a group admin, and the target must be a current non-admin participant.
-- `.ban @member` adds the member to a persistent bot-managed ban list and attempts immediate removal when connected. Automatic blocking if the member rejoins is not implemented yet.
+- `.ban @member` adds the member to a persistent bot-managed ban list, attempts immediate removal, and automatically attempts removal again when WhatsApp reports that the banned member joined the group.
 - `.unban @member` removes the member from the bot-managed ban list.
 - `.mute @member` adds the member to a persistent bot-command restriction list. The offline command handler checks this list for ordinary users in groups. This is not a WhatsApp-wide mute and does not stop the person sending messages in WhatsApp.
 - `.unmute @member` removes the bot-command restriction.
@@ -52,7 +52,7 @@ Configure `AI_API_URL`, `AI_API_KEY`, and `AI_MODEL` in a private environment. T
 - [x] Anti-link and anti-spam decision foundations
 - [x] Persistent warning system and automatic moderation warnings
 - [x] Admin kick/ban/unban/mute/unmute command framework with live Baileys participant-removal adapter
-- [ ] Automatic rejoin blocking for members on the bot-managed ban list
+- [x] Automatic removal attempts for banned members on group participant-add events
 - [x] Safe media provider registry, HTTPS URL validation, exact-host routing, and `.download` command foundation
 - [ ] Live authorized media download provider adapters
 - [ ] Sticker creation and conversion
