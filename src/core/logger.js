@@ -2,33 +2,39 @@
 
 const DEFAULT_LEVELS = Object.freeze({ debug: 10, info: 20, warn: 30, error: 40, silent: 99 });
 
-function redactText(value, secrets) {
+function normalizeSecrets(secrets) {
+  if (!Array.isArray(secrets)) return [];
+  return secrets.filter(value => typeof value === 'string' && value.length >= 3);
+}
+
+function redactText(value, secrets = []) {
   let output = String(value);
-  for (const secret of secrets) {
-    if (secret) output = output.split(secret).join('[REDACTED]');
+  for (const secret of normalizeSecrets(secrets)) {
+    output = output.split(secret).join('[REDACTED]');
   }
   return output;
 }
 
-function safeSerialize(value, secrets, seen = new WeakSet()) {
-  if (typeof value === 'string') return redactText(value, secrets);
+function safeSerialize(value, secrets = [], seen = new WeakSet()) {
+  const safeSecrets = normalizeSecrets(secrets);
+  if (typeof value === 'string') return redactText(value, safeSecrets);
   if (value instanceof Error) {
     return {
-      name: redactText(value.name, secrets),
-      message: redactText(value.message, secrets),
-      stack: value.stack ? redactText(value.stack, secrets) : undefined
+      name: redactText(value.name, safeSecrets),
+      message: redactText(value.message, safeSecrets),
+      stack: value.stack ? redactText(value.stack, safeSecrets) : undefined
     };
   }
   if (value === null || typeof value !== 'object') return value;
   if (seen.has(value)) return '[Circular]';
   seen.add(value);
-  if (Array.isArray(value)) return value.map(item => safeSerialize(item, secrets, seen));
+  if (Array.isArray(value)) return value.map(item => safeSerialize(item, safeSecrets, seen));
   const result = {};
   for (const [key, item] of Object.entries(value)) {
     if (/^(authorization|cookie|password|token|api[_-]?key|secret)$/i.test(key)) {
       result[key] = '[REDACTED]';
     } else {
-      result[key] = safeSerialize(item, secrets, seen);
+      result[key] = safeSerialize(item, safeSecrets, seen);
     }
   }
   return result;
@@ -40,9 +46,7 @@ function createLogger(options = {}) {
     throw new TypeError('Logger level must be debug, info, warn, error, or silent.');
   }
   const sink = options.sink || console;
-  const secrets = Array.isArray(options.secrets)
-    ? options.secrets.filter(value => typeof value === 'string' && value.length >= 3)
-    : [];
+  const secrets = normalizeSecrets(options.secrets);
   const now = typeof options.now === 'function' ? options.now : () => new Date();
   const methods = { debug: 'log', info: 'log', warn: 'warn', error: 'error' };
 
@@ -66,4 +70,4 @@ function createLogger(options = {}) {
   });
 }
 
-module.exports = { createLogger, safeSerialize };
+module.exports = { createLogger, safeSerialize, redactText };
