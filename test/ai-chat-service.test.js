@@ -39,3 +39,17 @@ test('failed AI request does not save an incomplete conversation turn', async ()
   await assert.rejects(() => chat.send('a', 'hello'), /offline/);
   assert.deepEqual(chat.getStats(), { conversations: 0, messages: 0 });
 });
+
+test('failed follow-up preserves prior conversation history without storing the failed turn', async () => {
+  let shouldFail = false;
+  const chat = createAiChatService({
+    askAi: async () => {
+      if (shouldFail) throw new Error('temporary outage');
+      return 'first reply';
+    }
+  });
+  await chat.send('existing', 'first message');
+  shouldFail = true;
+  await assert.rejects(() => chat.send('existing', 'failed follow-up'), /temporary outage/);
+  assert.deepEqual(chat.getStats(), { conversations: 1, messages: 2 });
+});
