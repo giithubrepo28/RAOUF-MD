@@ -37,3 +37,27 @@ test('AI client sends compatible request and reads assistant response', async ()
 test('AI client rejects oversized prompts before making a request', async () => {
   await assert.rejects(() => askAi('x'.repeat(4001), { env: {} }), /too long/i);
 });
+
+test('AI client sends a messages array with a system role', async () => {
+  let captured;
+  const answer = await askAi([
+    { role: 'system', content: 'Be helpful.' },
+    { role: 'user', content: 'Hello' }
+  ], {
+    env: { AI_API_URL: 'https://api.example.com/v1', AI_API_KEY: 'test-key', AI_MODEL: 'test-model' },
+    fetch: async (url, options) => {
+      captured = { url, options };
+      return { ok: true, json: async () => ({ choices: [{ message: { content: 'Hi' } }] }) };
+    }
+  });
+  assert.equal(answer, 'Hi');
+  assert.deepEqual(JSON.parse(captured.options.body).messages, [
+    { role: 'system', content: 'Be helpful.' },
+    { role: 'user', content: 'Hello' }
+  ]);
+});
+
+test('AI client rejects oversized message arrays and invalid roles', async () => {
+  await assert.rejects(() => askAi([{ role: 'user', content: 'x'.repeat(4001) }], { env: {} }), /too long/i);
+  await assert.rejects(() => askAi([{ role: 'bogus', content: 'x' }], { env: {} }), /valid role/i);
+});

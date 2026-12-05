@@ -28,7 +28,14 @@ function safeSerialize(value, secrets = [], seen = new WeakSet()) {
   if (value === null || typeof value !== 'object') return value;
   if (seen.has(value)) return '[Circular]';
   seen.add(value);
-  if (Array.isArray(value)) return value.map(item => safeSerialize(item, safeSecrets, seen));
+  if (Array.isArray(value)) {
+    const items = value.map(item => safeSerialize(item, safeSecrets, seen));
+    // Only ancestors count as circular: release this object once its own
+    // branch is done, so the same object in a sibling branch is not falsely
+    // reported as circular.
+    seen.delete(value);
+    return items;
+  }
   const result = {};
   for (const [key, item] of Object.entries(value)) {
     if (/^(authorization|cookie|password|token|api[_-]?key|secret)$/i.test(key)) {
@@ -37,6 +44,7 @@ function safeSerialize(value, secrets = [], seen = new WeakSet()) {
       result[key] = safeSerialize(item, safeSecrets, seen);
     }
   }
+  seen.delete(value);
   return result;
 }
 
