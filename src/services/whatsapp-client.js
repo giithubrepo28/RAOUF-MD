@@ -123,6 +123,12 @@ function createWhatsAppClient(options = {}) {
         ...(options.socketConfig || {})
       });
       socket = nextSocket;
+      if (options.moderationAdapter && typeof options.moderationAdapter.setSocket === 'function') {
+        options.moderationAdapter.setSocket(nextSocket);
+      }
+      if (options.moderationAdapter && typeof options.moderationAdapter.setMetadataFetcher === 'function') {
+        options.moderationAdapter.setMetadataFetcher(getGroupMetadata);
+      }
       disconnectReason = baileys.DisconnectReason || {};
 
       bridge = createWhatsAppBridge({
@@ -165,6 +171,9 @@ function createWhatsAppClient(options = {}) {
             bridge?.stop();
             if (socket === nextSocket) socket = null;
             metadataCache.clear();
+            if (options.moderationAdapter && typeof options.moderationAdapter.clearSocket === 'function') {
+              options.moderationAdapter.clearSocket();
+            }
             if (statusCode === disconnectReason.loggedOut) {
               running = false;
               reportStatus('logged-out');
@@ -221,6 +230,9 @@ function createWhatsAppClient(options = {}) {
     }
     const current = socket;
     socket = null;
+    if (options.moderationAdapter && typeof options.moderationAdapter.clearSocket === 'function') {
+      options.moderationAdapter.clearSocket();
+    }
     if (current && typeof current.end === 'function') {
       try { current.end(new Error('RAOUF-MD client stopped.')); } catch (error) { reportError(error); }
     }
