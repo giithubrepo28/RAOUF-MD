@@ -4,6 +4,7 @@
 module.exports = [
   require('./menu'),
   require('./ping'),
+  require('./calc'),
   require('./info'),
   require('./owner'),
   require('./runtime'),
