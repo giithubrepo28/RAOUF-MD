@@ -1,5 +1,15 @@
 'use strict';
 
+const { normalizeJid } = require('../core/util');
+
+// Canonical JID for the command context (device suffix stripped, server
+// lowercased). Falls back to the raw value when it is not a parseable JID,
+// so unparseable ids still flow through instead of becoming null.
+function asJid(value) {
+  if (typeof value !== 'string' || !value) return value || null;
+  return normalizeJid(value) || value;
+}
+
 function unwrapMessage(message = {}) {
   let content = message.message || {};
   for (let depth = 0; depth < 5; depth += 1) {
@@ -67,10 +77,10 @@ function createWhatsAppBridge(options = {}) {
         if (!text || !text.startsWith(options.prefix || '.')) continue;
 
         const isGroup = chatId.endsWith('@g.us');
-        const senderId = isGroup ? (key.participant || message.participant) : chatId;
+        const senderId = asJid(isGroup ? (key.participant || message.participant) : chatId);
         if (!senderId) continue;
         const role = await resolveRole({ chatId, senderId, isGroup, message });
-        const mentionedUserId = extractMentionedUserId(message);
+        const mentionedUserId = asJid(extractMentionedUserId(message));
         const mentionedUserRole = mentionedUserId
           ? await resolveMentionedRole({ chatId, mentionedUserId, isGroup, message }) : 'user';
         const context = {
@@ -79,7 +89,7 @@ function createWhatsAppBridge(options = {}) {
           isGroup,
           groupId: isGroup ? chatId : null,
           role: typeof role === 'string' ? role : 'user',
-          botId: socket.user?.id || null,
+          botId: asJid(socket.user?.id),
           mentionedUserId,
           mentionedUserRole: typeof mentionedUserRole === 'string' ? mentionedUserRole : 'user',
           message
