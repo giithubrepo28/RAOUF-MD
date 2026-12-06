@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createLogger, safeSerialize } = require('../src/core/logger');
-const { assertSafeKey, ownKey, truncate, formatDuration, jidToNumber, UserError } = require('../src/core/util');
+const { assertSafeKey, ownKey, truncate, formatDuration, jidToNumber, normalizeJid, UserError } = require('../src/core/util');
 
 test('logger redacts secrets and sensitive property names', () => {
   const calls = [];
@@ -43,8 +43,18 @@ test('formatDuration handles invalid and long durations', () => {
 
 test('jidToNumber accepts WhatsApp user JIDs only', () => {
   assert.equal(jidToNumber('923001234567@s.whatsapp.net'), '923001234567');
+  assert.equal(jidToNumber('123456789012345@lid'), '123456789012345');
   assert.equal(jidToNumber('123@g.us'), null);
   assert.equal(jidToNumber('bad@s.whatsapp.net'), null);
+});
+
+test('normalizeJid strips the device suffix and accepts LID JIDs', () => {
+  assert.equal(normalizeJid('923001234567:12@s.whatsapp.net'), '923001234567@s.whatsapp.net');
+  assert.equal(normalizeJid('923001234567@s.whatsapp.net'), '923001234567@s.whatsapp.net');
+  assert.equal(normalizeJid('123456789012345@lid'), '123456789012345@lid');
+  assert.equal(normalizeJid('923001234567:3@S.WhatsApp.Net'), '923001234567@s.whatsapp.net');
+  assert.equal(normalizeJid('not-a-jid'), null);
+  assert.equal(normalizeJid(null), null);
 });
 
 test('UserError exposes a stable safe error code', () => {

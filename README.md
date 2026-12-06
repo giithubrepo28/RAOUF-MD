@@ -56,7 +56,9 @@ Configure `AI_API_URL`, `AI_API_KEY`, and `AI_MODEL` in a private environment. T
 - [ ] Live authorized media download provider adapters
 - [ ] Sticker creation and conversion
 - [ ] Additional utility and information commands
-- [ ] WhatsApp adapter, live moderation actions, and pairing (final phase)
+- [x] WhatsApp message bridge foundation with inbound command routing, group/private identity, quoted replies, QR/update callbacks, and injectable role resolution
+- [ ] Baileys socket creation, terminal QR rendering, reconnect policy, and live pairing
+- [ ] Live moderation actions wired to the WhatsApp bridge
 
 ## Security
 
