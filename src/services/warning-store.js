@@ -51,7 +51,7 @@ function createWarningStore(options = {}) {
     return true;
   }
 
-  return Object.freeze({ add, list, reset });
+  return Object.freeze({ add, list, reset, maxWarnings });
 }
 
 module.exports = { createWarningStore, validId };
