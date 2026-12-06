@@ -132,3 +132,22 @@ test('bridge validates required dependencies', () => {
   assert.throws(() => createWhatsAppBridge({}), /socket/);
   assert.throws(() => createWhatsAppBridge({ socket: makeSocket() }), /command handler/);
 });
+
+test('bridge forwards group participant update events and unregisters on stop', async () => {
+  const socket = makeSocket();
+  const updates = [];
+  const bridge = createWhatsAppBridge({
+    socket,
+    handleCommand: async () => null,
+    onGroupParticipantsUpdate: update => updates.push(update)
+  });
+  bridge.start();
+  const update = { id: 'group@g.us', action: 'add', participants: ['member@s.whatsapp.net'] };
+  socket.ev.emit('group-participants.update', update);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(updates, [update]);
+  bridge.stop();
+  socket.ev.emit('group-participants.update', update);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(updates.length, 1);
+});

@@ -41,6 +41,7 @@ async function main() {
     handleCommand,
     prefix: config.prefix,
     moderationAdapter: whatsappGroupAdapter,
+    onGroupParticipantsUpdate: update => groupAdminActions.handleParticipantUpdate(update),
     ownerJid: process.env.BOT_OWNER_JID || undefined,
     authDir: process.env.BOT_WHATSAPP_AUTH_DIR || undefined,
     onStatus: event => {

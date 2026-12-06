@@ -139,8 +139,8 @@ function createWhatsAppClient(options = {}) {
         resolveMentionedRole,
         onGroupParticipantsUpdate: update => {
           // Membership changed: drop this group's cached metadata so the
-          // next command re-reads it. Identical on the #5 branch (which
-          // adds the passthrough) so the two versions merge cleanly.
+          // next command re-reads it. Identical on the #3 branch (which
+          // adds the wrapper) so the two versions merge cleanly.
           if (update && typeof update.id === 'string') metadataCache.delete(update.id);
           if (typeof options.onGroupParticipantsUpdate === 'function') {
             return options.onGroupParticipantsUpdate(update);
