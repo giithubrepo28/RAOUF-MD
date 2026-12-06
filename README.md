@@ -29,7 +29,9 @@ GitHub Actions runs `npm test` and `npm run check` on Node.js 20 and 22 for push
 - `src/plugins/` contains built-in commands; no remote or arbitrary plugin code is executed.
 - `src/services/ai-client.js` provides optional OpenAI-compatible chat-completions integration.
 - `src/services/media-provider-registry.js` validates public HTTPS URLs and routes only exact configured hosts to explicitly registered provider adapters.
-- `src/plugins/download.js` adds `.download` / `.dl`; it reports unsupported providers clearly instead of pretending to download media.
+- `src/services/media/youtube-provider.js` resolves public YouTube videos (watch, Shorts, embed, music, youtu.be links) and search queries to verified video info with a 15-second provider timeout. It never downloads media bytes.
+- `src/services/media-providers.js` builds the default registry with the YouTube provider wired in; `index.js` attaches the registry to every command context.
+- `src/plugins/download.js` adds `.download` / `.dl`; it resolves YouTube links and search words and reports unsupported providers clearly instead of pretending to download media.
 - `src/storage/` provides JSON persistence and user/group settings.
 
 ## Group admin command behavior and limitations
@@ -43,6 +45,14 @@ GitHub Actions runs `npm test` and `npm run check` on Node.js 20 and 22 for push
 - Live WhatsApp messaging and participant removal are available only when the Baileys client is explicitly enabled and the bot is a group admin. Bot-managed mute only blocks bot commands; it does not stop ordinary WhatsApp messages.
 
 Group settings are managed with `.groupsettings`, `.groupsettings antilink on|off`, and `.groupsettings antispam on|off`. Warning commands are `.warn @member reason`, `.warnings @member`, and `.resetwarn @member`.
+
+## Media downloads (.download)
+
+- `.download <YouTube link>` resolves a public YouTube video (watch, Shorts, embed, music, or youtu.be link) and replies with its title, channel, duration, view count, and canonical watch link.
+- `.download <search words>` searches YouTube and resolves the top matching video. Search words are limited to 100 characters.
+- Only `youtube.com`, `www.youtube.com`, `youtu.be`, and `music.youtube.com` are supported. Other websites, playlists, channels, and private/local URLs are rejected with a clear message.
+- No media files are downloaded or sent: the bot only resolves public video metadata through the free `yt-search` library (no API key, no paid service). YouTube may change its pages and break resolution until the library is updated.
+- Every provider call has a 15-second timeout so a hung request cannot block the bot.
 
 ## Optional AI setup
 
@@ -59,7 +69,7 @@ Configure `AI_API_URL`, `AI_API_KEY`, and `AI_MODEL` in a private environment. T
 - [x] Admin kick/ban/unban/mute/unmute command framework with live Baileys participant-removal adapter
 - [x] Automatic removal attempts for banned members on group participant-add events
 - [x] Safe media provider registry, HTTPS URL validation, exact-host routing, and `.download` command foundation
-- [ ] Live authorized media download provider adapters
+- [x] Live YouTube link/search resolution for `.download` — public video title, channel, duration, views, and watch link; no media files are downloaded
 - [ ] Sticker creation and conversion
 - [x] Safe arithmetic calculator command (`.calc` / `.calculate`) with bounded parsing and no `eval`
 - [ ] Additional utility and information commands

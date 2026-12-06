@@ -8,13 +8,15 @@ const { createGroupAdminActions } = require('./src/services/group-admin-actions'
 const { createWhatsAppClient } = require('./src/services/whatsapp-client');
 const { createWhatsAppGroupAdapter } = require('./src/services/whatsapp-group-adapter');
 const { createLogger } = require('./src/core/logger');
+const { createDefaultMediaProviderRegistry } = require('./src/services/media-providers');
 
 const logger = createLogger({ level: process.env.LOG_LEVEL || 'info' });
+const mediaProviderRegistry = createDefaultMediaProviderRegistry();
 const whatsappGroupAdapter = createWhatsAppGroupAdapter();
 const groupAdminActions = createGroupAdminActions({ adapter: whatsappGroupAdapter });
 const cooldownStore = createCooldownStore({ durationMs: 1500 });
 
-const handleCommand = createCommandHandler(commands, {
+const baseHandleCommand = createCommandHandler(commands, {
   prefix: config.prefix,
   cooldownStore,
   isMuted: async context => Boolean(
@@ -22,6 +24,11 @@ const handleCommand = createCommandHandler(commands, {
       && await groupAdminActions.isMuted(context.groupId, context.senderId)
   )
 });
+
+// The media registry is attached here so every command path (live bridge
+// and offline smoke check) sees the same configured providers.
+const handleCommand = (input, context = {}) =>
+  baseHandleCommand(input, { ...context, mediaProviderRegistry });
 
 async function main() {
   console.log('\n🤖 ' + config.name + ' v' + config.version);
