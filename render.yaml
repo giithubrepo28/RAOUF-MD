@@ -1,0 +1,20 @@
+# Render deployment (free tier fallback). Render sets $PORT automatically and
+# the bot answers it with a minimal health endpoint, so the web service
+# passes health checks. Free-tier limits apply: the service sleeps after
+# 15 minutes idle and has no persistent disk, so the WhatsApp session in
+# auth_info/ is lost on restart and the QR code must be scanned again.
+# For always-on free hosting, prefer Termux on your own phone (see README).
+services:
+  - type: web
+    name: raouf-md
+    env: node
+    plan: free
+    buildCommand: npm ci --no-audit --no-fund
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: BOT_WHATSAPP_ENABLED
+        value: "true"
+      - key: BOT_OWNER_NUMBER
+        sync: false

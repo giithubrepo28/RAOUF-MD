@@ -2,6 +2,8 @@
 
 const path = require('node:path');
 const { createWhatsAppBridge } = require('./whatsapp-bridge');
+const { isOwnerNumber } = require('../core/permissions');
+const { MAX_STICKER_INPUT_BYTES } = require('./sticker');
 
 function defaultLoadBaileys() {
   return import('@whiskeysockets/baileys');
@@ -55,6 +57,7 @@ function createWhatsAppClient(options = {}) {
 
   async function resolveRole({ chatId, senderId, isGroup }) {
     if (options.ownerJid && senderId === options.ownerJid) return 'owner';
+    if (isOwnerNumber(senderId, options.ownerNumbers)) return 'owner';
     if (!isGroup || !socket || typeof socket.groupMetadata !== 'function') return 'user';
     try {
       const metadata = await socket.groupMetadata(chatId);
@@ -69,6 +72,7 @@ function createWhatsAppClient(options = {}) {
   }
 
   async function resolveMentionedRole({ chatId, mentionedUserId, isGroup }) {
+    if (isOwnerNumber(mentionedUserId, options.ownerNumbers)) return 'owner';
     if (!isGroup || !socket || typeof socket.groupMetadata !== 'function') return 'user';
     try {
       const metadata = await socket.groupMetadata(chatId);
@@ -110,12 +114,41 @@ function createWhatsAppClient(options = {}) {
       }
       disconnectReason = baileys.DisconnectReason || {};
 
+      // Download a quoted or directly sent image so media commands
+      // (.sticker, .toimg) can use it. Injectable for tests; otherwise the
+      // Baileys helper. A silent logger stub is enough here — download
+      // failures are reported through onError and resolve to null.
+      const downloadMediaMessage = typeof options.downloadMediaMessage === 'function'
+        ? options.downloadMediaMessage
+        : (typeof baileys.downloadMediaMessage === 'function' ? baileys.downloadMediaMessage : null);
+      const silentLogger = {};
+      for (const level of ['trace', 'debug', 'info', 'warn', 'error', 'fatal']) silentLogger[level] = () => {};
+      silentLogger.child = () => silentLogger;
+      const resolveMedia = async ({ message }) => {
+        if (typeof downloadMediaMessage !== 'function') return null;
+        try {
+          const buffer = await downloadMediaMessage(message, 'buffer', {}, {
+            logger: silentLogger,
+            reuploadRequest: typeof nextSocket.updateMediaMessage === 'function'
+              ? nextSocket.updateMediaMessage.bind(nextSocket) : undefined
+          });
+          if (!Buffer.isBuffer(buffer) || buffer.length === 0
+            || buffer.length > MAX_STICKER_INPUT_BYTES) return null;
+          return buffer;
+        } catch (error) {
+          reportError(error);
+          return null;
+        }
+      };
+
       bridge = createWhatsAppBridge({
         socket: nextSocket,
         prefix,
         handleCommand: options.handleCommand,
         resolveRole,
         resolveMentionedRole,
+        resolveMedia,
+        reminderService: options.reminderService || null,
         onGroupParticipantsUpdate: options.onGroupParticipantsUpdate,
         onQr: qr => {
           try {

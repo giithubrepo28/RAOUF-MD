@@ -1,0 +1,11 @@
+node_modules
+.git
+.github
+auth_info
+sessions
+data
+.env
+.env.*
+*.log
+coverage
+test
