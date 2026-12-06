@@ -46,8 +46,24 @@ function formatDuration(milliseconds) {
 
 function jidToNumber(jid) {
   if (typeof jid !== 'string' || jid.length > 256) return null;
-  const match = /^([0-9]{5,20})(?::[0-9]+)?@s\.whatsapp\.net$/i.exec(jid);
+  // WhatsApp user JIDs (@s.whatsapp.net) and linked-identity JIDs (@lid).
+  // A LID number is an identity, not a phone number.
+  const match = /^([0-9]{5,20})(?::[0-9]+)?@(?:s\.whatsapp\.net|lid)$/i.exec(jid);
   return match ? match[1] : null;
 }
 
-module.exports = { assertSafeKey, ownKey, truncate, formatDuration, jidToNumber, UserError };
+// Canonical form of a WhatsApp JID: the ":device" suffix Baileys puts on
+// socket.user.id is stripped, and the server part is lowercased, so the
+// same account always compares equal. @lid JIDs are passed through
+// unchanged (a LID is a different identity namespace, not a phone number).
+function normalizeJid(jid) {
+  if (typeof jid !== 'string' || !jid || jid.length > 256) return null;
+  const at = jid.lastIndexOf('@');
+  if (at <= 0) return null;
+  const user = jid.slice(0, at).split(':')[0];
+  const server = jid.slice(at + 1).toLowerCase();
+  if (!user || !server) return null;
+  return user + '@' + server;
+}
+
+module.exports = { assertSafeKey, ownKey, truncate, formatDuration, jidToNumber, normalizeJid, UserError };

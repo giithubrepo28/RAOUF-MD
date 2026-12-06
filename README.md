@@ -8,6 +8,7 @@ A modular WhatsApp bot project built with Node.js. The project is developed offl
 - `npm start` — start the offline development core
 - `npm test` — run automated tests
 - `npm run check` — syntax-check project modules
+- `npm run sync` — safely pull the tracked branch, run syntax checks and tests, then push existing local commits
 
 ## Continuous integration
 
@@ -70,6 +71,7 @@ Configure `AI_API_URL`, `AI_API_KEY`, and `AI_MODEL` in a private environment. T
 - [x] Safe media provider registry, HTTPS URL validation, exact-host routing, and `.download` command foundation
 - [x] Live YouTube link/search resolution for `.download` — public video title, channel, duration, views, and watch link; no media files are downloaded
 - [ ] Sticker creation and conversion
+- [x] Safe arithmetic calculator command (`.calc` / `.calculate`) with bounded parsing and no `eval`
 - [ ] Additional utility and information commands
 - [x] WhatsApp message bridge foundation with inbound command routing, group/private identity, quoted replies, QR/update callbacks, and injectable role resolution
 - [x] Opt-in Baileys connection client with multi-file session storage, terminal QR rendering, credential persistence, and reconnect handling
@@ -106,3 +108,14 @@ Without `BOT_WHATSAPP_ENABLED=true`, `npm start` remains in offline development 
 ## Security
 
 Never commit WhatsApp session files, API keys, passwords, or private tokens. Use environment variables for secrets. Use only authorized APIs and respect provider terms, rate limits, privacy, and copyright. WhatsApp connection is opt-in and must be enabled explicitly. Protect the local authentication folder as a credential.
+Never commit WhatsApp session files, API keys, passwords, or private tokens. Use environment variables for secrets. Use only authorized APIs and respect provider terms, rate limits, privacy, and copyright. WhatsApp connection and pairing remain disabled until the final integration phase.
+
+## One-command GitHub sync
+
+From the repository folder in VS Code, open **Terminal → New Terminal** and run:
+
+```bash
+npm run sync
+```
+
+The command checks that the current branch has an upstream and that the working tree is clean, pulls with fast-forward-only behavior, runs `npm run check` and `npm test`, and pushes already-committed local commits only if every check passes. It does not create commits or push uncommitted files. If you have edits, commit or stash them first; if the branch has no upstream, follow the command's printed `git push -u origin <branch>` instruction. A rejected push or failed test stops the workflow without forcing changes.
