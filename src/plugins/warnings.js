@@ -3,8 +3,17 @@
 const { createWarningStore } = require('../services/warning-store');
 
 let warningStore;
+let warningStorePath;
+
 function getStore() {
-  if (!warningStore) warningStore = createWarningStore();
+  // Resolve the settings path on every call: if BOT_SETTINGS_PATH changes
+  // after the first call, a cached store would keep writing to the old file.
+  const filePath = process.env.BOT_SETTINGS_PATH
+    || require('node:path').join(process.cwd(), 'data', 'settings.json');
+  if (!warningStore || warningStorePath !== filePath) {
+    warningStore = createWarningStore({ filePath });
+    warningStorePath = filePath;
+  }
   return warningStore;
 }
 
@@ -24,9 +33,12 @@ module.exports = [
       const targetId = targetFromContext(context);
       if (!targetId) return 'Mention a group member to warn them.';
       if (targetId === context.senderId) return 'You cannot warn yourself.';
-      const reason = context.args.join(' ').slice(0, 240);
+      // The mention itself arrives as the first arg (e.g. "@923001234567");
+      // keep it out of the stored reason.
+      const reasonArgs = context.args[0] && context.args[0].startsWith('@') ? context.args.slice(1) : context.args;
+      const reason = reasonArgs.join(' ').slice(0, 240);
       const count = await getStore().add(context.groupId, targetId, reason);
-      return 'Warning added. Total warnings: ' + count + '/' + 50 + '.';
+      return 'Warning added. Total warnings: ' + count + '/' + getStore().maxWarnings + '.';
     }
   },
   {

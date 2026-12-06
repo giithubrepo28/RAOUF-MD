@@ -155,7 +155,9 @@ function createWhatsAppClient(options = {}) {
             }
           } catch (error) {
             reportError(error);
-            reportStatus('qr-ready', { qr });
+            // Never hand the QR itself (a login credential) to status
+            // listeners — only a flag. The QR is rendered to the terminal.
+            reportStatus('qr-ready', { qrAvailable: true });
           }
           reportStatus('qr-ready');
         },
@@ -196,10 +198,13 @@ function createWhatsAppClient(options = {}) {
     try {
       return await connecting;
     } catch (error) {
+      // Do NOT rethrow: start() awaits connect(), and index.js exits the
+      // process on a thrown error — which would kill the reconnect timer
+      // that was just scheduled. Report and stay alive to retry.
       reportError(error);
       reportStatus('connection-error');
       scheduleReconnect();
-      throw error;
+      return null;
     } finally {
       connecting = null;
     }

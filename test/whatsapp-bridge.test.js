@@ -77,6 +77,24 @@ test('bridge uses participant identity for group commands and resolves role', as
   assert.equal(captured.botId, 'bot@s.whatsapp.net');
 });
 
+test('bridge strips device suffixes from sender, mention, and bot JIDs', async () => {
+  const socket = makeSocket();
+  socket.user = { id: '923000000000:12@s.whatsapp.net' };
+  let captured;
+  const bridge = createWhatsAppBridge({
+    socket,
+    handleCommand: async (_text, context) => { captured = context; return null; }
+  });
+  bridge.start();
+  await bridge.handleUpsert({ messages: [{
+    key: { remoteJid: 'group@g.us', participant: '923001234567:3@s.whatsapp.net' },
+    message: { extendedTextMessage: { text: '.kick @someone', contextInfo: { mentionedJid: ['923009998877:7@s.whatsapp.net'] } } }
+  }] });
+  assert.equal(captured.senderId, '923001234567@s.whatsapp.net');
+  assert.equal(captured.mentionedUserId, '923009998877@s.whatsapp.net');
+  assert.equal(captured.botId, '923000000000@s.whatsapp.net');
+});
+
 test('bridge ignores own, status, newsletter, and non-command messages', async () => {
   const socket = makeSocket();
   let count = 0;

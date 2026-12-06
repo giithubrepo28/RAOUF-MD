@@ -35,7 +35,9 @@ function createGroupModeration(options = {}) {
     if (link.blocked) reason = link.reason;
 
     if (!reason && config.antispam === true && !isAdmin) {
-      const spam = spamGuard.check(context.senderId);
+      // Key by group AND sender: the same person spamming in two groups
+      // must not share one rate-limit budget.
+      const spam = spamGuard.check(JSON.stringify([context.groupId, context.senderId]));
       if (!spam.allowed) reason = 'spam-detected';
     }
 

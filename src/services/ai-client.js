@@ -18,9 +18,35 @@ function validateEndpoint(endpoint) {
   return url.toString().replace(/\/$/, '');
 }
 
+const VALID_ROLES = ['system', 'user', 'assistant'];
+
+// Accepts a plain string (legacy: one user message) or a messages array
+// [{ role, content }]. The 4000-character limit applies to user/assistant
+// turn content; the fixed system instruction is not counted against it.
+function normalizeMessages(prompt) {
+  if (typeof prompt === 'string') {
+    if (!prompt.trim()) throw new Error('Please provide a message for the AI.');
+    if (prompt.length > 4000) throw new Error('AI prompt is too long. Please keep it under 4000 characters.');
+    return [{ role: 'user', content: prompt.trim() }];
+  }
+  if (!Array.isArray(prompt) || !prompt.length) {
+    throw new Error('Please provide a message for the AI.');
+  }
+  let turnsLength = 0;
+  const messages = prompt.map(item => {
+    if (!item || typeof item !== 'object' || !VALID_ROLES.includes(item.role)
+      || typeof item.content !== 'string' || !item.content.trim()) {
+      throw new Error('AI messages must have a valid role and non-empty text content.');
+    }
+    if (item.role !== 'system') turnsLength += item.content.length;
+    return { role: item.role, content: item.content };
+  });
+  if (turnsLength > 4000) throw new Error('AI prompt is too long. Please keep it under 4000 characters.');
+  return messages;
+}
+
 async function askAi(prompt, options = {}) {
-  if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('Please provide a message for the AI.');
-  if (prompt.length > 4000) throw new Error('AI prompt is too long. Please keep it under 4000 characters.');
+  const messages = normalizeMessages(prompt);
   const settings = getAiSettings(options.env);
   if (!settings.endpoint || !settings.apiKey || !settings.model) {
     throw new Error('AI is not configured. Set AI_API_URL, AI_API_KEY, and AI_MODEL in your private environment.');
@@ -35,7 +61,7 @@ async function askAi(prompt, options = {}) {
     const response = await fetchImpl(endpoint + '/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + settings.apiKey },
-      body: JSON.stringify({ model: settings.model, messages: [{ role: 'user', content: prompt.trim() }], temperature: 0.7 }),
+      body: JSON.stringify({ model: settings.model, messages, temperature: 0.7 }),
       signal: controller.signal
     });
     if (!response.ok) throw new Error('AI provider returned HTTP ' + response.status + '.');
