@@ -10,6 +10,10 @@ A modular WhatsApp bot project built with Node.js. The project is developed offl
 - `npm run check` — syntax-check project modules
 - `npm run sync` — safely pull the tracked branch, run syntax checks and tests, then push existing local commits
 
+## Continuous integration
+
+GitHub Actions runs `npm test` and `npm run check` on Node.js 20 and 22 for pushes and pull requests targeting `main` or `integration/**`. A pull request is not considered validated until both matrix jobs pass.
+
 ## Architecture
 
 - `src/core/command-handler.js` parses commands, checks permissions and cooldowns, and optionally enforces bot-command mutes.
