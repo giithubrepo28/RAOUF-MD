@@ -69,7 +69,7 @@ async function fetchImageBuffer(input, deps = {}) {
 }
 
 async function readImage(url, fetchImpl, signal) {
-  const response = await fetchImpl(url, { signal });
+  const response = await fetchImpl(url, { signal, redirect: 'error' });
   if (!response || typeof response !== 'object' || response.ok !== true) {
     return { ok: false, reason: 'fetch-failed' };
   }
