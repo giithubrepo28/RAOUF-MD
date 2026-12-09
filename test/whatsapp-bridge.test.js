@@ -209,3 +209,48 @@ test('bridge forwards group participant update events and unregisters on stop', 
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(updates.length, 1);
 });
+
+
+test('bridge applies group moderation to ordinary messages and deletes blocked links', async () => {
+  const socket = makeSocket();
+  const evaluated = [];
+  let commands = 0;
+  const bridge = createWhatsAppBridge({
+    socket,
+    handleCommand: async () => { commands += 1; return null; },
+    resolveRole: async () => 'user',
+    groupModeration: {
+      async evaluate(text, context) {
+        evaluated.push({ text, context });
+        return text.includes('https://')
+          ? { blocked: true, reason: 'link-detected', warningCount: 1 }
+          : { blocked: false };
+      }
+    }
+  });
+  await bridge.handleUpsert({ type: 'notify', messages: [{
+    key: { remoteJid: 'group@g.us', participant: 'member@s.whatsapp.net', id: 'MSG1' },
+    message: { conversation: 'https://example.com' }
+  }, {
+    key: { remoteJid: 'group@g.us', participant: 'member@s.whatsapp.net', id: 'MSG2' },
+    message: { conversation: 'hello everyone' }
+  }] });
+  assert.equal(evaluated.length, 2);
+  assert.equal(commands, 0);
+  assert.deepEqual(socket.sent[0][1], { delete: {
+    remoteJid: 'group@g.us', participant: 'member@s.whatsapp.net', id: 'MSG1'
+  } });
+  assert.match(socket.sent[1][1].text, /Link detected/);
+  bridge.stop();
+});
+
+test('extractImageMessage also recognizes sticker messages for .toimg replies', () => {
+  const { extractImageMessage } = require('../src/services/whatsapp-bridge');
+  const direct = { message: { stickerMessage: { mimetype: 'image/webp' } } };
+  const quoted = { message: { extendedTextMessage: {
+    text: '.toimg',
+    contextInfo: { quotedMessage: { stickerMessage: { mimetype: 'image/webp' } } }
+  } } };
+  assert.equal(extractImageMessage(direct).mimetype, 'image/webp');
+  assert.equal(extractImageMessage(quoted).mimetype, 'image/webp');
+});
