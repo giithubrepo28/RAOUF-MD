@@ -17,5 +17,6 @@ module.exports = [
   require('./group-settings'),
   ...require('./warnings'),
   ...require('./group-admin'),
-  ...require('./community')
+  ...require('./community'),
+  ...require('./fun')
 ];
