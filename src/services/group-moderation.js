@@ -2,7 +2,7 @@
 
 const { createSettingsStore } = require('../storage/settings-store');
 const { createWarningStore } = require('./warning-store');
-const { checkAntiLink, createSpamGuard } = require('../core/moderation');
+const { checkAntiLink, checkAntiCaps, createSpamGuard } = require('../core/moderation');
 
 function createGroupModeration(options = {}) {
   const settings = options.settingsStore || createSettingsStore({
@@ -34,7 +34,7 @@ function createGroupModeration(options = {}) {
     });
     if (link.blocked) reason = link.reason;
 
-    if (!reason && config.antispam === true && !isAdmin) {
+    if (!reason && config.anticaps === true && !isAdmin) {\n      const caps = checkAntiCaps(message, { enabled: true, threshold: 0.8, minLength: 12 });\n      if (caps.blocked) reason = caps.reason;\n    }\n\n    if (!reason && config.antispam === true && !isAdmin) {
       const spam = spamGuard.check(context.senderId);
       if (!spam.allowed) reason = 'spam-detected';
     }
@@ -44,7 +44,7 @@ function createGroupModeration(options = {}) {
     const warningCount = await warnings.add(
       context.groupId,
       context.senderId,
-      reason === 'link-detected' ? 'Automatic warning: link is not allowed' : 'Automatic warning: message rate limit exceeded'
+      reason === 'link-detected' ? 'Automatic warning: link is not allowed' : reason === 'caps-detected' ? 'Automatic warning: excessive capital letters' : 'Automatic warning: message rate limit exceeded'
     );
     return { blocked: true, reason, warningCount };
   }
