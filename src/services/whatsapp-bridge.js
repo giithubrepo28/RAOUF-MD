@@ -60,6 +60,7 @@ function createWhatsAppBridge(options = {}) {
   const resolveMentionedRole = typeof options.resolveMentionedRole === 'function'
     ? options.resolveMentionedRole : async () => 'user';
   const resolveMedia = typeof options.resolveMedia === 'function' ? options.resolveMedia : async () => null;
+  const resolveGroupMetadata = typeof options.resolveGroupMetadata === 'function' ? options.resolveGroupMetadata : async () => null;
   const reminderService = options.reminderService || null;
   const groupModeration = options.groupModeration || null;
   const onQr = typeof options.onQr === 'function' ? options.onQr : () => {};
@@ -128,8 +129,10 @@ function createWhatsAppBridge(options = {}) {
             try { onError(error); } catch { /* Media download failure must not block the command. */ }
           }
         }
+        const groupMetadata = isGroup ? await resolveGroupMetadata({ chatId, senderId, message }) : null;
         const context = {
           chatId,
+          groupMetadata,
           senderId,
           isGroup,
           groupId: isGroup ? chatId : null,
