@@ -18,5 +18,6 @@ module.exports = [
   ...require('./warnings'),
   ...require('./group-admin'),
   ...require('./community'),
-  ...require('./fun')
+  ...require('./fun'),
+  require('./calc')
 ];
