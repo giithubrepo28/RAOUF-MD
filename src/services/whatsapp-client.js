@@ -149,6 +149,7 @@ function createWhatsAppClient(options = {}) {
         resolveMentionedRole,
         resolveMedia,
         reminderService: options.reminderService || null,
+        groupModeration: options.groupModeration || null,
         onGroupParticipantsUpdate: options.onGroupParticipantsUpdate,
         onQr: qr => {
           try {
