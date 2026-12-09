@@ -30,16 +30,15 @@ function extractMentionedUserId(message) {
     ? mentions[0] : null;
 }
 
-// Returns the image message when the message itself is an image or replies
-// to one; null otherwise. Only the presence is checked here — downloading
-// the bytes is the adapter's job (resolveMedia).
 function extractImageMessage(message = {}) {
   const content = unwrapMessage(message);
-  if (content.imageMessage) return content.imageMessage;
+  if (content.imageMessage || content.stickerMessage) return content.imageMessage || content.stickerMessage;
   const quoted = content.extendedTextMessage?.contextInfo?.quotedMessage;
   if (quoted) {
     const quotedContent = unwrapMessage({ message: quoted });
-    if (quotedContent.imageMessage) return quotedContent.imageMessage;
+    if (quotedContent.imageMessage || quotedContent.stickerMessage) {
+      return quotedContent.imageMessage || quotedContent.stickerMessage;
+    }
   }
   return null;
 }
@@ -62,6 +61,7 @@ function createWhatsAppBridge(options = {}) {
     ? options.resolveMentionedRole : async () => 'user';
   const resolveMedia = typeof options.resolveMedia === 'function' ? options.resolveMedia : async () => null;
   const reminderService = options.reminderService || null;
+  const groupModeration = options.groupModeration || null;
   const onQr = typeof options.onQr === 'function' ? options.onQr : () => {};
   const onConnectionUpdate = typeof options.onConnectionUpdate === 'function'
     ? options.onConnectionUpdate : () => {};
@@ -79,13 +79,43 @@ function createWhatsAppBridge(options = {}) {
         const chatId = key.remoteJid;
         if (!chatId || key.fromMe || chatId === 'status@broadcast'
           || chatId.endsWith('@newsletter')) continue;
-        const text = extractText(message).trim();
-        if (!text || !text.startsWith(options.prefix || '.')) continue;
 
         const isGroup = chatId.endsWith('@g.us');
         const senderId = isGroup ? (key.participant || message.participant) : chatId;
         if (!senderId) continue;
+        const text = extractText(message).trim();
         const role = await resolveRole({ chatId, senderId, isGroup, message });
+
+        // Moderation runs on every incoming group message, not only commands.
+        // A failed delete is reported but does not crash message processing.
+        if (isGroup && groupModeration && typeof groupModeration.evaluate === 'function') {
+          const moderation = await groupModeration.evaluate(text, {
+            chatId, senderId, isGroup, groupId: chatId,
+            role: typeof role === 'string' ? role : 'user'
+          });
+          if (moderation?.blocked) {
+            if (key.id) {
+              try {
+                await socket.sendMessage(chatId, { delete: key });
+              } catch (error) {
+                try { onError(error); } catch { /* Keep processing isolated. */ }
+              }
+            }
+            try {
+              await socket.sendMessage(chatId, {
+                text: moderation.reason === 'link-detected'
+                  ? '⚠️ Link detected. This group does not allow links. Warning: ' + moderation.warningCount
+                  : '⚠️ Please slow down. Anti-spam warning: ' + moderation.warningCount
+              });
+            } catch (error) {
+              try { onError(error); } catch { /* Keep processing isolated. */ }
+            }
+            continue;
+          }
+        }
+
+        const prefix = options.prefix || '.';
+        if (!text || !text.startsWith(prefix)) continue;
         const mentionedUserId = extractMentionedUserId(message);
         const mentionedUserRole = mentionedUserId
           ? await resolveMentionedRole({ chatId, mentionedUserId, isGroup, message }) : 'user';
