@@ -15,6 +15,19 @@ function checkAntiLink(text, options = {}) {
   return { blocked: hasLink, reason: hasLink ? 'link-detected' : 'clean' };
 }
 
+function checkAntiCaps(text, options = {}) {
+  const message = normalizeMessage(text);
+  if (!options.enabled || message.length < (options.minLength || 12)) {
+    return { blocked: false, reason: 'disabled-or-short' };
+  }
+  const letters = message.match(/[A-Za-z]/g) || [];
+  if (letters.length < (options.minLetters || 10)) return { blocked: false, reason: 'too-few-letters' };
+  const upper = message.match(/[A-Z]/g) || [];
+  const ratio = upper.length / letters.length;
+  const threshold = Number.isFinite(options.threshold) ? options.threshold : 0.8;
+  return { blocked: ratio >= threshold, reason: ratio >= threshold ? 'caps-detected' : 'clean' };
+}
+
 function createSpamGuard(options = {}) {
   const windowMs = Number.isFinite(options.windowMs) ? Math.max(1000, options.windowMs) : 10000;
   const maxMessages = Number.isInteger(options.maxMessages) ? Math.max(1, options.maxMessages) : 5;
@@ -48,4 +61,4 @@ function createSpamGuard(options = {}) {
   return Object.freeze({ check, clear, size: () => activity.size });
 }
 
-module.exports = { checkAntiLink, createSpamGuard };
+module.exports = { checkAntiLink, checkAntiCaps, createSpamGuard };
