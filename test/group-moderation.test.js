@@ -69,3 +69,22 @@ test('anti-spam settings rate-limit repeated senders and record warnings', async
     await fs.rm(directory, { recursive: true, force: true });
   }
 });
+
+test('anti-caps blocks excessive uppercase messages only when enabled', async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'raouf-md-mod-caps-'));
+  try {
+    const settings = createSettingsStore({ filePath: path.join(directory, 'settings.json') });
+    await settings.setGroup('g1', 'anticaps', true);
+    const warnings = createWarningStore({ settingsStore: settings });
+    const moderation = createGroupModeration({ settingsStore: settings, warningStore: warnings });
+    const context = { isGroup: true, groupId: 'g1', senderId: 'u1', role: 'user' };
+    const blocked = await moderation.evaluate('THIS MESSAGE IS ALL UPPERCASE NOW', context);
+    assert.equal(blocked.blocked, true);
+    assert.equal(blocked.reason, 'caps-detected');
+    assert.equal(blocked.warningCount, 1);
+    const normal = await moderation.evaluate('This is a normal message', { ...context, senderId: 'u2' });
+    assert.equal(normal.blocked, false);
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
