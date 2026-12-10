@@ -69,4 +69,10 @@ function createCommunityStore(options = {}) {
   });
 }
 
-module.exports = { createCommunityStore, MAX_REPORTS, validData };
+let defaultStore;
+function getDefaultCommunityStore() {
+  if (!defaultStore) defaultStore = createCommunityStore();
+  return defaultStore;
+}
+
+module.exports = { createCommunityStore, getDefaultCommunityStore, MAX_REPORTS, validData };
