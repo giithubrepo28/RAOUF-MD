@@ -1,26 +1,23 @@
 'use strict';
 
-const afkUsers = new Map();
-const reports = new Map();
-const MAX_REPORTS = 100;
+const { createCommunityStore } = require('../services/community-store');
 
-function key(chatId, senderId) {
-  return String(chatId) + ':' + String(senderId);
+let communityStore;
+function getStore() {
+  if (!communityStore) communityStore = createCommunityStore();
+  return communityStore;
 }
 
 module.exports = [
   {
     name: 'afk',
-    aliases: [],
     description: 'Set your AFK status in this chat',
     cooldownMs: 1500,
     async execute(context) {
+      if (!context.chatId || !context.senderId) return 'AFK status needs a chat and sender context.';
       const reason = context.args.join(' ').trim().slice(0, 160);
-      afkUsers.set(key(context.chatId, context.senderId), {
-        reason: reason || 'No reason provided',
-        since: Date.now()
-      });
-      return 'You are now marked AFK.' + (reason ? '\nReason: ' + reason : '');
+      await getStore().setAfk(context.chatId, context.senderId, reason || 'No reason provided');
+      return 'You are now marked AFK.' + (reason ? '\\nReason: ' + reason : '');
     }
   },
   {
@@ -29,7 +26,8 @@ module.exports = [
     description: 'Clear your AFK status',
     cooldownMs: 1000,
     async execute(context) {
-      const existed = afkUsers.delete(key(context.chatId, context.senderId));
+      if (!context.chatId || !context.senderId) return 'AFK status needs a chat and sender context.';
+      const existed = await getStore().clearAfk(context.chatId, context.senderId);
       return existed ? 'Welcome back! Your AFK status has been cleared.' : 'You were not marked AFK.';
     }
   },
@@ -44,10 +42,10 @@ module.exports = [
       if (!group) return 'Group information is temporarily unavailable.';
       const members = Array.isArray(group.participants) ? group.participants : [];
       const admins = members.filter(member => member.admin);
-      return '👥 GROUP INFO\nName: ' + String(group.subject || 'Unknown').slice(0, 100)
-        + '\nMembers: ' + members.length
-        + '\nAdmins: ' + admins.length
-        + (group.desc ? '\nDescription: ' + String(group.desc).slice(0, 300) : '');
+      return '👥 GROUP INFO\\nName: ' + String(group.subject || 'Unknown').slice(0, 100)
+        + '\\nMembers: ' + members.length
+        + '\\nAdmins: ' + admins.length
+        + (group.desc ? '\\nDescription: ' + String(group.desc).slice(0, 300) : '');
     }
   },
   {
@@ -62,33 +60,42 @@ module.exports = [
       if (!members) return 'Group staff information is temporarily unavailable.';
       const admins = members.filter(member => member.admin);
       if (!admins.length) return 'No group administrators were found.';
-      return '🛡️ GROUP STAFF\n' + admins.map((member, index) =>
-        (index + 1) + '. ' + String(member.id || member.jid || 'Unknown')
-          .replace(/@s\.whatsapp\.net$/, '')
-      ).join('\n');
+      return '🛡️ GROUP STAFF\\n' + admins.map((member, index) =>
+        (index + 1) + '. ' + String(member.id || member.jid || 'Unknown').replace(/@s\\.whatsapp\\.net$/, '')
+      ).join('\\n');
     }
   },
   {
     name: 'report',
     aliases: ['bugreport'],
-    description: 'Send a report to the bot owner (stored locally)',
+    description: 'Save a report for the bot owner',
     cooldownMs: 30000,
     async execute(context) {
       const message = context.args.join(' ').trim();
       if (!message) return 'Usage: .report <problem or suggestion>';
       if (message.length > 500) return 'Report is too long. Maximum 500 characters.';
-      if (reports.size >= MAX_REPORTS) reports.delete(reports.keys().next().value);
-      const id = (reports.size ? Math.max(...reports.keys()) : 0) + 1;
-      reports.set(id, {
-        id,
-        chatId: String(context.chatId),
-        senderId: String(context.senderId),
-        message,
-        createdAt: new Date().toISOString()
+      if (!context.chatId || !context.senderId) return 'Report needs a chat and sender context.';
+      const report = await getStore().addReport({
+        chatId: context.chatId,
+        senderId: context.senderId,
+        message
       });
-      return 'Your report #' + id + ' has been saved locally. Note: reports are not yet forwarded to the owner and may be lost when the bot restarts.';
+      return 'Your report #' + report.id + ' has been saved. The owner can review it with .reports.';
+    }
+  },
+  {
+    name: 'reports',
+    aliases: ['reportlist'],
+    description: 'View saved user reports',
+    permission: 'owner',
+    cooldownMs: 5000,
+    async execute() {
+      const reports = await getStore().listReports();
+      if (!reports.length) return 'There are no saved reports.';
+      return '📨 SAVED REPORTS\\n' + reports.slice(-20).map(item =>
+        '#' + item.id + ' | ' + item.createdAt + '\\nFrom: ' + item.senderId
+        + '\\n' + item.message
+      ).join('\\n\\n');
     }
   }
 ];
-
-module.exports._state = { afkUsers, reports };
