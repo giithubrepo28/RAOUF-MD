@@ -27,10 +27,12 @@ module.exports = {
       return 'Group settings\nAnti-link: ' + (current.antilink ? 'ON' : 'OFF')
         + '\nAnti-spam: ' + (current.antispam ? 'ON' : 'OFF')
         + '\nAnti-caps: ' + (current.anticaps ? 'ON' : 'OFF')
+        + '\nWelcome: ' + (current.welcome ? 'ON' : 'OFF')
+        + '\nGoodbye: ' + (current.goodbye ? 'ON' : 'OFF')
         + '\nUsage: .groupsettings antilink on|off';
     }
     const key = setting.toLowerCase();
-    if (!['antilink', 'antispam', 'anticaps'].includes(key)) return 'Supported settings: antilink, antispam, anticaps.';
+    if (!['antilink', 'antispam', 'anticaps', 'welcome', 'goodbye'].includes(key)) return 'Supported settings: antilink, antispam, anticaps, welcome, goodbye.';
     if (!['on', 'off'].includes(String(rawValue || '').toLowerCase())) return 'Use on or off. Example: .groupsettings ' + key + ' on';
     await getStore().setGroup(context.groupId, key, rawValue.toLowerCase() === 'on');
     return key + ' is now ' + rawValue.toUpperCase() + ' for this group.';
