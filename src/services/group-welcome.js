@@ -10,7 +10,7 @@ function createGroupWelcome(options = {}) {
   const sendMessage = options.sendMessage;
   if (typeof sendMessage !== 'function') throw new TypeError('sendMessage must be a function.');
 
-  async function handleParticipantUpdate(update = {}) {
+  async function handleParticipantUpdate(update = {}, deliver = sendMessage) {
     if (!['add', 'remove', 'leave'].includes(update.action)
       || typeof update.id !== 'string' || !update.id.endsWith('@g.us')
       || !Array.isArray(update.participants)) return { sent: 0, skipped: 0 };
@@ -26,7 +26,7 @@ function createGroupWelcome(options = {}) {
         ? '👋 Welcome @' + participant.split('@')[0] + '! Group mein khush aamdeed.'
         : '👋 @' + participant.split('@')[0] + ' group se chalay gaye.';
       try {
-        await sendMessage(update.id, { text, mentions: [participant] });
+        await deliver(update.id, { text, mentions: [participant] });
         sent += 1;
       } catch {
         skipped += 1;
