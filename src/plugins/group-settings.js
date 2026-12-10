@@ -25,7 +25,8 @@ module.exports = {
     if (!setting) {
       const current = await getStore().getGroup(context.groupId);
       return 'Group settings\nAnti-link: ' + (current.antilink ? 'ON' : 'OFF')
-        + '\nAnti-spam: ' + (current.antispam ? 'ON' : 'OFF')\n        + '\nAnti-caps: ' + (current.anticaps ? 'ON' : 'OFF')
+        + '\nAnti-spam: ' + (current.antispam ? 'ON' : 'OFF')
+        + '\nAnti-caps: ' + (current.anticaps ? 'ON' : 'OFF')
         + '\nUsage: .groupsettings antilink on|off';
     }
     const key = setting.toLowerCase();
