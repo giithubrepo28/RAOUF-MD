@@ -26,29 +26,25 @@ function createGroupModeration(options = {}) {
     const config = await settings.getGroup(context.groupId);
     const isAdmin = context.role === 'admin' || context.role === 'owner';
     let reason = null;
-
-    const link = checkAntiLink(message, {
-      enabled: config.antilink === true,
-      allowAdmins: true,
-      isAdmin
-    });
+    const link = checkAntiLink(message, { enabled: config.antilink === true, allowAdmins: true, isAdmin });
     if (link.blocked) reason = link.reason;
-
-    if (!reason && config.anticaps === true && !isAdmin) {\n      const caps = checkAntiCaps(message, { enabled: true, threshold: 0.8, minLength: 12 });\n      if (caps.blocked) reason = caps.reason;\n    }\n\n    if (!reason && config.antispam === true && !isAdmin) {
+    if (!reason && config.anticaps === true && !isAdmin) {
+      const caps = checkAntiCaps(message, { enabled: true, threshold: 0.8, minLength: 12 });
+      if (caps.blocked) reason = caps.reason;
+    }
+    if (!reason && config.antispam === true && !isAdmin) {
       const spam = spamGuard.check(context.senderId);
       if (!spam.allowed) reason = 'spam-detected';
     }
-
     if (!reason) return { blocked: false, reason: 'clean', warningCount: null };
-
-    const warningCount = await warnings.add(
-      context.groupId,
-      context.senderId,
-      reason === 'link-detected' ? 'Automatic warning: link is not allowed' : reason === 'caps-detected' ? 'Automatic warning: excessive capital letters' : 'Automatic warning: message rate limit exceeded'
-    );
+    const description = reason === 'link-detected'
+      ? 'Automatic warning: link is not allowed'
+      : reason === 'caps-detected'
+        ? 'Automatic warning: excessive capital letters'
+        : 'Automatic warning: message rate limit exceeded';
+    const warningCount = await warnings.add(context.groupId, context.senderId, description);
     return { blocked: true, reason, warningCount };
   }
-
   return Object.freeze({ evaluate });
 }
 
