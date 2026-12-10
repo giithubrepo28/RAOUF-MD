@@ -33,7 +33,7 @@ function createGroupModeration(options = {}) {
       if (caps.blocked) reason = caps.reason;
     }
     if (!reason && !isAdmin && Array.isArray(config.badwords) && config.badwords.length) {
-      const tokens = new Set(String(message || '').normalize('NFKC').toLocaleLowerCase().split(/[^\\p{L}\\p{N}_]+/u).filter(Boolean));
+      const tokens = new Set(String(message || '').normalize('NFKC').toLocaleLowerCase().match(/[\p{L}\p{N}_]+/gu) || []);
       if (config.badwords.some(word => tokens.has(String(word).normalize('NFKC').toLocaleLowerCase()))) {
         reason = 'badword-detected';
       }
