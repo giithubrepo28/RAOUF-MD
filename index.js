@@ -10,6 +10,7 @@ const { createWhatsAppGroupAdapter } = require('./src/services/whatsapp-group-ad
 const { createReminderService } = require('./src/services/reminder');
 const { createGroupModeration } = require('./src/services/group-moderation');
 const { createGroupWelcome } = require('./src/services/group-welcome');
+const { getDefaultCommunityStore } = require('./src/services/community-store');
 const { startHealthServer } = require('./src/services/health-server');
 const { createLogger } = require('./src/core/logger');
 
@@ -20,6 +21,7 @@ const cooldownStore = createCooldownStore({ durationMs: 1500 });
 const reminderService = createReminderService();
 const groupModeration = createGroupModeration();
 const groupWelcome = createGroupWelcome({ sendMessage: async () => {} });
+const communityStore = getDefaultCommunityStore();
 
 const rawHandleCommand = createCommandHandler(commands, {
   prefix: config.prefix,
@@ -62,6 +64,7 @@ async function main() {
     ownerNumbers: config.ownerNumbers,
     reminderService,
     groupModeration,
+    communityStore,
     authDir: process.env.BOT_WHATSAPP_AUTH_DIR || undefined,
     onStatus: event => {
       if (event.status === 'qr-ready') console.log('Scan the QR code above with WhatsApp > Linked devices.');
