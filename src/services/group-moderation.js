@@ -32,6 +32,12 @@ function createGroupModeration(options = {}) {
       const caps = checkAntiCaps(message, { enabled: true, threshold: 0.8, minLength: 12 });
       if (caps.blocked) reason = caps.reason;
     }
+    if (!reason && !isAdmin && Array.isArray(config.badwords) && config.badwords.length) {
+      const tokens = new Set(String(message || '').normalize('NFKC').toLocaleLowerCase().split(/[^\\p{L}\\p{N}_]+/u).filter(Boolean));
+      if (config.badwords.some(word => tokens.has(String(word).normalize('NFKC').toLocaleLowerCase()))) {
+        reason = 'badword-detected';
+      }
+    }
     if (!reason && config.antispam === true && !isAdmin) {
       const spam = spamGuard.check(context.senderId);
       if (!spam.allowed) reason = 'spam-detected';
@@ -41,7 +47,7 @@ function createGroupModeration(options = {}) {
       ? 'Automatic warning: link is not allowed'
       : reason === 'caps-detected'
         ? 'Automatic warning: excessive capital letters'
-        : 'Automatic warning: message rate limit exceeded';
+        : reason === 'badword-detected' ? 'Automatic warning: blocked word used' : 'Automatic warning: message rate limit exceeded';
     const warningCount = await warnings.add(context.groupId, context.senderId, description);
     return { blocked: true, reason, warningCount };
   }
