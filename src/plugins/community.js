@@ -1,12 +1,8 @@
 'use strict';
 
-const { createCommunityStore } = require('../services/community-store');
+const { getDefaultCommunityStore } = require('../services/community-store');
 
-let communityStore;
-function getStore() {
-  if (!communityStore) communityStore = createCommunityStore();
-  return communityStore;
-}
+function getStore() { return getDefaultCommunityStore(); }
 
 module.exports = [
   {
