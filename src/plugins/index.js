@@ -16,5 +16,9 @@ module.exports = [
   ...require('./remind'),
   require('./group-settings'),
   ...require('./warnings'),
-  ...require('./group-admin')
+  ...require('./group-admin'),
+  ...require('./community'),
+  ...require('./fun'),
+  require('./calc'),
+  require('./badword')
 ];

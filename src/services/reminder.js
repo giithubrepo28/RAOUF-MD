@@ -1,96 +1,108 @@
 'use strict';
 
-// Bounded in-memory reminders. Nothing is persisted: reminders are lost
-// when the process restarts, and they can only be delivered while the bot
-// is connected (the bridge wires a deliver function on start).
+const path = require('node:path');
+const { createJsonStore } = require('../storage/json-store');
+
 const MAX_REMINDERS_PER_CHAT = 5;
 const MAX_DELAY_MS = 24 * 60 * 60 * 1000;
 const MAX_TEXT_LENGTH = 500;
+const DEFAULT_DATA = Object.freeze({ schemaVersion: 1, nextId: 1, reminders: [] });
+
+function validData(value) {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    && value.schemaVersion === 1 && Number.isSafeInteger(value.nextId) && value.nextId > 0
+    && Array.isArray(value.reminders)
+    && value.reminders.every(item => item && Number.isSafeInteger(item.id)
+      && typeof item.chatId === 'string' && typeof item.senderId === 'string'
+      && typeof item.text === 'string' && Number.isFinite(item.dueAt));
+}
 
 function createReminderService(options = {}) {
   const scheduleFn = typeof options.setTimeout === 'function' ? options.setTimeout : setTimeout;
   const cancelFn = typeof options.clearTimeout === 'function' ? options.clearTimeout : clearTimeout;
   const now = typeof options.now === 'function' ? options.now : Date.now;
-  const maxPerChat = Number.isInteger(options.maxPerChat) && options.maxPerChat > 0
-    ? options.maxPerChat : MAX_REMINDERS_PER_CHAT;
-  const maxDelayMs = Number.isInteger(options.maxDelayMs) && options.maxDelayMs > 0
-    ? options.maxDelayMs : MAX_DELAY_MS;
-
+  const maxPerChat = Number.isInteger(options.maxPerChat) && options.maxPerChat > 0 ? options.maxPerChat : MAX_REMINDERS_PER_CHAT;
+  const maxDelayMs = Number.isInteger(options.maxDelayMs) && options.maxDelayMs > 0 ? options.maxDelayMs : MAX_DELAY_MS;
+  const store = options.store || createJsonStore({
+    filePath: options.filePath || process.env.BOT_REMINDERS_PATH || path.join(process.cwd(), 'data', 'reminders.json'),
+    defaults: DEFAULT_DATA,
+    validate: validData
+  });
   let deliver = null;
-  let nextId = 1;
-  const byChat = new Map();
+  let restorePromise = null;
+  const timers = new Map();
 
-  function chatList(chatId) {
-    let list = byChat.get(chatId);
-    if (!list) {
-      list = new Map();
-      byChat.set(chatId, list);
-    }
-    return list;
+  function arm(reminder) {
+    if (timers.has(reminder.id)) cancelFn(timers.get(reminder.id));
+    const delay = Math.max(0, reminder.dueAt - now());
+    const timer = scheduleFn(() => { void fire(reminder); }, delay);
+    timers.set(reminder.id, timer);
   }
 
-  function remove(reminder) {
-    const list = byChat.get(reminder.chatId);
-    if (list) {
-      list.delete(reminder.id);
-      if (list.size === 0) byChat.delete(reminder.chatId);
+  async function fire(reminder) {
+    timers.delete(reminder.id);
+    await store.update(data => { data.reminders = data.reminders.filter(item => item.id !== reminder.id); });
+    if (typeof deliver === 'function') {
+      try { await deliver(reminder); } catch { /* Delivery failure is not retried. */ }
     }
   }
 
-  function fire(reminder) {
-    remove(reminder);
-    if (typeof deliver !== 'function') return;
-    try {
-      Promise.resolve(deliver(reminder)).catch(() => { /* Delivery failure is not retried. */ });
-    } catch { /* Delivery must never break the timer loop. */ }
+  async function restore() {
+    const data = await store.get();
+    for (const reminder of data.reminders) arm(reminder);
+    return data.reminders.length;
   }
 
   return Object.freeze({
-    setDeliver(fn) { deliver = typeof fn === 'function' ? fn : null; },
+    setDeliver(fn) {
+      deliver = typeof fn === 'function' ? fn : null;
+      if (deliver && !restorePromise) {
+        restorePromise = restore().catch(error => { restorePromise = null; throw error; });
+        restorePromise.catch(() => {});
+      }
+    },
 
-    schedule({ chatId, senderId, text, delayMs }) {
-      if (typeof chatId !== 'string' || !chatId || typeof senderId !== 'string' || !senderId) {
-        return { ok: false, reason: 'invalid-context' };
-      }
-      if (typeof text !== 'string' || !text.trim() || text.trim().length > MAX_TEXT_LENGTH) {
-        return { ok: false, reason: 'invalid-text' };
-      }
+    async schedule({ chatId, senderId, text, delayMs }) {
+      if (typeof chatId !== 'string' || !chatId || typeof senderId !== 'string' || !senderId) return { ok: false, reason: 'invalid-context' };
+      if (typeof text !== 'string' || !text.trim() || text.trim().length > MAX_TEXT_LENGTH) return { ok: false, reason: 'invalid-text' };
       if (!Number.isFinite(delayMs) || delayMs <= 0) return { ok: false, reason: 'invalid-delay' };
       if (delayMs > maxDelayMs) return { ok: false, reason: 'too-far' };
-      const list = chatList(chatId);
-      const ownCount = [...list.values()].filter(item => item.senderId === senderId).length;
-      if (ownCount >= maxPerChat) return { ok: false, reason: 'too-many' };
-      const reminder = {
-        id: nextId,
-        chatId,
-        senderId,
-        text: text.trim(),
-        dueAt: now() + delayMs
-      };
-      nextId += 1;
-      reminder.timer = scheduleFn(() => fire(reminder), delayMs);
-      list.set(reminder.id, reminder);
-      return { ok: true, id: reminder.id, dueAt: reminder.dueAt };
+      let created;
+      await store.update(data => {
+        const ownCount = data.reminders.filter(item => item.chatId === chatId && item.senderId === senderId).length;
+        if (ownCount >= maxPerChat) return;
+        created = { id: data.nextId++, chatId, senderId, text: text.trim(), dueAt: now() + delayMs };
+        data.reminders.push(created);
+      });
+      if (!created) return { ok: false, reason: 'too-many' };
+      arm(created);
+      return { ok: true, id: created.id, dueAt: created.dueAt };
     },
 
-    list(chatId, senderId) {
-      const list = byChat.get(chatId);
-      if (!list) return [];
-      return [...list.values()]
-        .filter(item => !senderId || item.senderId === senderId)
-        .sort((a, b) => a.dueAt - b.dueAt)
-        .map(item => ({ id: item.id, chatId: item.chatId, senderId: item.senderId, text: item.text, dueAt: item.dueAt }));
+    async list(chatId, senderId) {
+      const data = await store.get();
+      return data.reminders.filter(item => item.chatId === chatId && (!senderId || item.senderId === senderId))
+        .sort((a, b) => a.dueAt - b.dueAt).map(item => ({ ...item }));
     },
 
-    cancel(chatId, senderId, id) {
-      const list = byChat.get(chatId);
-      const reminder = list?.get(id);
-      if (!reminder || reminder.senderId !== senderId) return false;
-      cancelFn(reminder.timer);
-      remove(reminder);
-      return true;
-    }
+    async cancel(chatId, senderId, id) {
+      let removed = false;
+      await store.update(data => {
+        const item = data.reminders.find(entry => entry.id === id && entry.chatId === chatId && entry.senderId === senderId);
+        if (!item) return;
+        data.reminders = data.reminders.filter(entry => entry.id !== id);
+        removed = true;
+      });
+      if (removed && timers.has(id)) {
+        cancelFn(timers.get(id));
+        timers.delete(id);
+      }
+      return removed;
+    },
+
+    restore,
+    ready: () => restorePromise || Promise.resolve(0)
   });
 }
 
-module.exports = { createReminderService, MAX_REMINDERS_PER_CHAT, MAX_DELAY_MS, MAX_TEXT_LENGTH };
+module.exports = { createReminderService, MAX_REMINDERS_PER_CHAT, MAX_DELAY_MS, MAX_TEXT_LENGTH, validData };

@@ -36,3 +36,24 @@ test('group settings validates keys and persists valid changes', async () => {
     await fs.rm(directory, { recursive: true, force: true });
   }
 });
+
+test('group settings validates and stores anti-spam tuning values', async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'raouf-md-spam-settings-'));
+  const oldPath = process.env.BOT_SETTINGS_PATH;
+  process.env.BOT_SETTINGS_PATH = path.join(directory, 'settings.json');
+  try {
+    const handler = createCommandHandler(loadCommands([groupSettings]));
+    const context = { role: 'admin', isGroup: true, groupId: 'g-spam' };
+    const saved = await handler('.groupsettings spamlimit 8', context);
+    assert.equal(saved.ok, true);
+    assert.match(saved.text, /8/);
+    const invalid = await handler('.groupsettings spamwindow 1000', context);
+    assert.match(invalid.text, /between 3 and 60/i);
+    const view = await handler('.groupsettings', context);
+    assert.match(view.text, /8 messages/);
+  } finally {
+    if (oldPath === undefined) delete process.env.BOT_SETTINGS_PATH;
+    else process.env.BOT_SETTINGS_PATH = oldPath;
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});

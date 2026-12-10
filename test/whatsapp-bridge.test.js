@@ -254,3 +254,45 @@ test('extractImageMessage also recognizes sticker messages for .toimg replies', 
   assert.equal(extractImageMessage(direct).mimetype, 'image/webp');
   assert.equal(extractImageMessage(quoted).mimetype, 'image/webp');
 });
+
+test('bridge replies when a group member mentions an AFK user', async () => {
+  const socket = makeSocket();
+  const lookups = [];
+  const bridge = createWhatsAppBridge({
+    socket,
+    handleCommand: async () => null,
+    communityStore: {
+      async getAfk(chatId, senderId) {
+        lookups.push({ chatId, senderId });
+        return senderId === 'away@s.whatsapp.net' ? { reason: 'studying' } : null;
+      }
+    }
+  });
+  await bridge.handleUpsert({ type: 'notify', messages: [{
+    key: { remoteJid: 'group@g.us', participant: 'member@s.whatsapp.net', id: 'M1' },
+    message: { extendedTextMessage: {
+      text: 'Where are you?',
+      contextInfo: { mentionedJid: ['away@s.whatsapp.net', 'other@s.whatsapp.net'] }
+    } }
+  }] });
+  assert.equal(lookups.length, 2);
+  assert.match(socket.sent[0][1].text, /studying/);
+  assert.deepEqual(socket.sent[0][1].mentions, ['away@s.whatsapp.net']);
+  bridge.stop();
+});
+
+test('bridge does not look up AFK users in private chats', async () => {
+  const socket = makeSocket();
+  let lookups = 0;
+  const bridge = createWhatsAppBridge({
+    socket,
+    handleCommand: async () => null,
+    communityStore: { async getAfk() { lookups += 1; return null; } }
+  });
+  await bridge.handleUpsert({ type: 'notify', messages: [{
+    key: { remoteJid: 'user@s.whatsapp.net', id: 'M2' },
+    message: { conversation: 'Hello' }
+  }] });
+  assert.equal(lookups, 0);
+  bridge.stop();
+});

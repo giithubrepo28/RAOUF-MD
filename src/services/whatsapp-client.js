@@ -71,6 +71,12 @@ function createWhatsAppClient(options = {}) {
     return 'user';
   }
 
+  async function resolveGroupMetadata({ chatId, isGroup = true }) {
+    if (!isGroup || !socket || typeof socket.groupMetadata !== 'function') return null;
+    try { return await socket.groupMetadata(chatId); }
+    catch (error) { reportError(error); return null; }
+  }
+
   async function resolveMentionedRole({ chatId, mentionedUserId, isGroup }) {
     if (isOwnerNumber(mentionedUserId, options.ownerNumbers)) return 'owner';
     if (!isGroup || !socket || typeof socket.groupMetadata !== 'function') return 'user';
@@ -148,7 +154,9 @@ function createWhatsAppClient(options = {}) {
         resolveRole,
         resolveMentionedRole,
         resolveMedia,
+        resolveGroupMetadata,
         reminderService: options.reminderService || null,
+        communityStore: options.communityStore || null,
         groupModeration: options.groupModeration || null,
         onGroupParticipantsUpdate: options.onGroupParticipantsUpdate,
         onQr: qr => {

@@ -60,8 +60,10 @@ function createWhatsAppBridge(options = {}) {
   const resolveMentionedRole = typeof options.resolveMentionedRole === 'function'
     ? options.resolveMentionedRole : async () => 'user';
   const resolveMedia = typeof options.resolveMedia === 'function' ? options.resolveMedia : async () => null;
+  const resolveGroupMetadata = typeof options.resolveGroupMetadata === 'function' ? options.resolveGroupMetadata : async () => null;
   const reminderService = options.reminderService || null;
   const groupModeration = options.groupModeration || null;
+  const communityStore = options.communityStore || null;
   const onQr = typeof options.onQr === 'function' ? options.onQr : () => {};
   const onConnectionUpdate = typeof options.onConnectionUpdate === 'function'
     ? options.onConnectionUpdate : () => {};
@@ -85,6 +87,31 @@ function createWhatsAppBridge(options = {}) {
         if (!senderId) continue;
         const text = extractText(message).trim();
         const role = await resolveRole({ chatId, senderId, isGroup, message });
+
+        // Mentioning an AFK member returns their saved status, without exposing
+        // private data beyond the reason they chose to publish in this chat.
+        if (isGroup && communityStore && typeof communityStore.getAfk === 'function') {
+          const mentioned = unwrapMessage(message).extendedTextMessage?.contextInfo?.mentionedJid;
+          if (Array.isArray(mentioned) && mentioned.length) {
+            const replies = [];
+            for (const mentionedId of [...new Set(mentioned)].slice(0, 5)) {
+              if (typeof mentionedId !== 'string' || !mentionedId) continue;
+              const afk = await communityStore.getAfk(chatId, mentionedId);
+              if (afk) replies.push({ id: mentionedId, reason: String(afk.reason || 'No reason provided').slice(0, 160) });
+            }
+            if (replies.length) {
+              const text = replies.map(item => '💤 @' + item.id.split('@')[0] + ' is AFK. Reason: ' + item.reason).join('\\n');
+              try {
+                await socket.sendMessage(chatId, {
+                  text,
+                  mentions: replies.map(item => item.id)
+                }, { quoted: message });
+              } catch (error) {
+                try { onError(error); } catch { /* Keep message processing isolated. */ }
+              }
+            }
+          }
+        }
 
         // Moderation runs on every incoming group message, not only commands.
         // A failed delete is reported but does not crash message processing.
@@ -128,8 +155,10 @@ function createWhatsAppBridge(options = {}) {
             try { onError(error); } catch { /* Media download failure must not block the command. */ }
           }
         }
+        const groupMetadata = isGroup ? await resolveGroupMetadata({ chatId, senderId, message }) : null;
         const context = {
           chatId,
+          groupMetadata,
           senderId,
           isGroup,
           groupId: isGroup ? chatId : null,
@@ -157,7 +186,7 @@ function createWhatsAppBridge(options = {}) {
 
   function handleGroupParticipantsUpdate(update = {}) {
     try {
-      Promise.resolve(onGroupParticipantsUpdate(update)).catch(error => {
+      Promise.resolve(onGroupParticipantsUpdate(update, socket)).catch(error => {
         try { onError(error); } catch { /* Event processing must remain isolated. */ }
       });
     } catch (error) {
