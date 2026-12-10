@@ -33,21 +33,27 @@ function createGroupModeration(options = {}) {
       if (caps.blocked) reason = caps.reason;
     }
     if (!reason && !isAdmin && Array.isArray(config.badwords) && config.badwords.length) {
-      const tokens = new Set(String(message || '').normalize('NFKC').toLocaleLowerCase().match(/[\p{L}\p{N}_]+/gu) || []);
+      const tokens = new Set(String(message || '').normalize('NFKC').toLocaleLowerCase().match(/[\\p{L}\\p{N}_]+/gu) || []);
       if (config.badwords.some(word => tokens.has(String(word).normalize('NFKC').toLocaleLowerCase()))) {
         reason = 'badword-detected';
       }
     }
     if (!reason && config.antispam === true && !isAdmin) {
-      const spam = spamGuard.check(context.senderId);
-      if (!spam.allowed) reason = 'spam-detected';
+      const spam = spamGuard.check(context.senderId, message, {
+        maxMessages: config.spamMaxMessages,
+        windowMs: Number.isFinite(config.spamWindowSeconds) ? config.spamWindowSeconds * 1000 : undefined,
+        duplicateLimit: config.spamDuplicateLimit
+      });
+      if (!spam.allowed) reason = spam.reason === 'duplicate-message' ? 'duplicate-spam-detected' : 'spam-detected';
     }
     if (!reason) return { blocked: false, reason: 'clean', warningCount: null };
     const description = reason === 'link-detected'
       ? 'Automatic warning: link is not allowed'
       : reason === 'caps-detected'
         ? 'Automatic warning: excessive capital letters'
-        : reason === 'badword-detected' ? 'Automatic warning: blocked word used' : 'Automatic warning: message rate limit exceeded';
+        : reason === 'badword-detected' ? 'Automatic warning: blocked word used'
+          : reason === 'duplicate-spam-detected' ? 'Automatic warning: repeated message spam'
+            : 'Automatic warning: message rate limit exceeded';
     const warningCount = await warnings.add(context.groupId, context.senderId, description);
     return { blocked: true, reason, warningCount };
   }
