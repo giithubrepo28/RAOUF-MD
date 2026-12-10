@@ -35,6 +35,13 @@ function pick(items, random) {
   return items[index];
 }
 
+function getRiddleIndex(raw) {
+  if (raw === undefined || raw === null || raw === '') return 0;
+  if (!/^[1-9]$/.test(String(raw))) return -1;
+  const index = Number(raw) - 1;
+  return index < RIDDLES.length ? index : -1;
+}
+
 module.exports = [
   { name: 'joke', aliases: ['jokes'], description: 'Get a clean joke', async execute(context) {
     return '😂 ' + pick(JOKES, context.random);
@@ -42,10 +49,16 @@ module.exports = [
   { name: 'fact', aliases: ['facts'], description: 'Get a general knowledge fact', async execute(context) {
     return '🧠 Fact: ' + pick(FACTS, context.random);
   } },
-  { name: 'riddle', aliases: ['paheli'], description: 'Get a riddle; use .riddle answer to reveal the answer', async execute(context) {
-    const item = pick(RIDDLES, context.random);
-    if (String(context.args?.[0] || '').toLowerCase() === 'answer') return 'Answer: ' + item.a;
-    return '🧩 Paheli: ' + item.q + '\nAnswer dekhne ke liye .riddle answer likhein.';
+  { name: 'riddle', aliases: ['paheli'], description: 'Get a numbered riddle and reveal its matching answer', async execute(context) {
+    const args = context.args || [];
+    const isAnswer = String(args[0] || '').toLowerCase() === 'answer';
+    const rawIndex = isAnswer ? args[1] : args[0];
+    const index = getRiddleIndex(rawIndex);
+    if (index < 0) return 'Usage: .riddle [1-' + RIDDLES.length + '] or .riddle answer [1-' + RIDDLES.length + ']';
+    const item = RIDDLES[index];
+    if (isAnswer) return 'Answer ' + (index + 1) + ': ' + item.a;
+    return '🧩 Paheli ' + (index + 1) + ': ' + item.q
+      + '\\nJawab ke liye .riddle answer ' + (index + 1) + ' likhein.';
   } },
   { name: '8ball', aliases: ['eightball'], description: 'Ask the magic 8-ball a yes/no question', async execute(context) {
     if (!(context.args || []).join(' ').trim()) return 'Usage: .8ball <yes/no question>';
