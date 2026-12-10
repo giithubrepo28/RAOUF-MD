@@ -70,6 +70,20 @@ test('anti-spam settings rate-limit repeated senders and record warnings', async
   }
 });
 
+test('custom blocked words match whole Unicode words and exempt admins', async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'raouf-md-mod-words-'));
+  try {
+    const settings = createSettingsStore({ filePath: path.join(directory, 'settings.json') });
+    await settings.setGroup('g1', 'badwords', ['badword', 'café']);
+    const moderation = createGroupModeration({ settingsStore: settings });
+    const context = { isGroup: true, groupId: 'g1', senderId: 'u1', role: 'user' };
+    assert.equal((await moderation.evaluate('That BADWORD is not allowed', context)).reason, 'badword-detected');
+    assert.equal((await moderation.evaluate('This word is notbadwordish', { ...context, senderId: 'u2' })).blocked, false);
+    assert.equal((await moderation.evaluate('CAFÉ', { ...context, senderId: 'u3' })).reason, 'badword-detected');
+    assert.equal((await moderation.evaluate('BADWORD', { ...context, role: 'admin', senderId: 'admin' })).blocked, false);
+  } finally { await fs.rm(directory, { recursive: true, force: true }); }
+});
+
 test('anti-caps blocks excessive uppercase messages only when enabled', async () => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'raouf-md-mod-caps-'));
   try {
