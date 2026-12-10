@@ -19,5 +19,6 @@ module.exports = [
   ...require('./group-admin'),
   ...require('./community'),
   ...require('./fun'),
-  require('./calc')
+  require('./calc'),
+  require('./badword')
 ];
