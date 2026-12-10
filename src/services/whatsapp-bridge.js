@@ -160,7 +160,7 @@ function createWhatsAppBridge(options = {}) {
 
   function handleGroupParticipantsUpdate(update = {}) {
     try {
-      Promise.resolve(onGroupParticipantsUpdate(update)).catch(error => {
+      Promise.resolve(onGroupParticipantsUpdate(update, socket)).catch(error => {
         try { onError(error); } catch { /* Event processing must remain isolated. */ }
       });
     } catch (error) {
